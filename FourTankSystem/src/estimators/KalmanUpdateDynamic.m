@@ -1,4 +1,4 @@
-function [xFiltered, Pfiltered, innovation, Kfx] = KalmanUpdateDynamic(xPredicted, Ppredicted, y, C, R)
+function [xFiltered, Pfiltered, innovation, Re, Kfx] = KalmanUpdateDynamic(xPredicted, Ppredicted, y, C, R)
     % Measurement update (correction) for dynamic Kalman filter
     innovation = y - C*xPredicted;
 

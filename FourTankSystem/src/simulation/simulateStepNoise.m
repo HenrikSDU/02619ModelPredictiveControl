@@ -43,7 +43,7 @@ function [T, X, H, Y, D] = simulateStepNoise(us, xs, p, stepSize, inputIndex, tf
         % Store final state
         X(k+1,:) = Xk(end,:);
 
-        D(k+1,:) = dMean' + sigmaProcess*randn(1,2); % Process noise
+        D(k+1,:) = dMean' + sigmaProcess*sqrt(Ts)*randn(1,2); % Process noise
 
         xk = X(k+1,:)';
 

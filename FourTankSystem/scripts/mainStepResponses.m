@@ -182,7 +182,7 @@ sgtitle('Normalized nonlinear step responses F_2')
 
 dMean = d;
 
-Ts = 5;
+Ts = 1;
 
 %% Noise levels
 
@@ -226,6 +226,10 @@ for n = 1:3
         us, xss, p, ...
         0.10, 1, tend, dMean, Ts, ...
         sigmaProcess(n), sigmaMeasurement(n));
+    
+    T10_F1_noise{n} = T10;
+    S10_F1_noise{n} = (Y10 - y0) / dF1_10;
+
 
     % Simulate 25% step
 
@@ -318,6 +322,9 @@ for n = 1:3
         us, xss, p, ...
         0.10, 2, tend, dMean, Ts, ...
         sigmaProcess(n), sigmaMeasurement(n));
+    
+    T10_F2_noise{n} = T10;
+    S10_F2_noise{n} = (Y10 - y0) / dF2_10;
 
     % Simulate 25% step
 
@@ -395,109 +402,155 @@ end
 %% Identification from normalized steps
 
 % close all;
+%% Parameter Estimation via PEM (Dynamic KF)
 
-Tsid = 5;                              % [s] uniform sampling
-tu   = (0:Tsid:tend)';
-Nu   = numel(tu);
+% Initial guess and physical bounds for theta = [gamma1; gamma2; T1; T2; T3; T4]
+theta0 = [0.5; 0.5; 60; 60; 60; 60];
+lb     = [0.01; 0.01; 1; 1; 1; 1];      % Valve splits > 0, time constants > 1 s
+ub     = [0.99; 0.99; 1000; 1000; 1000; 1000];
 
-S1 = interp1(T10_F1, S10_F1(:,1:2), tu);      % N x 2  (response to F1)
-S2 = interp1(T10_F2, S10_F2(:,1:2), tu);      % N x 2  (response to F2)
-Sid = {S1, S2};
+n = 1; % 1 = Low, 2 = Medium, 3 = High noise
+t_id      = T10_F1_noise{n};
+S1_id     = S10_F1_noise{n};
+S2_id     = S10_F2_noise{n};
+dF1_id    = dF1_10;
+dF2_id    = dF2_10;
+sigProc   = sigmaProcess(n);      
+sigMeas   = sigmaMeasurement(n);  
 
-np = [1 2;      % G11 G12
-      2 1];      % G21 G22
 
-opt = tfestOptions('InitialCondition','zero');
-G = tf(zeros(2,2));
-fitPct = nan(2,2);
+% Define objective function handle and run fmincon
+objFun = @(theta) V_ML_DynamicKF_step(theta, t_id, S1_id, S2_id, dF1_id, dF2_id, sigProc, sigMeas, p);
 
-for j = 1:2
-    for i = 1:2
-        nPre = 10;  % >2 (maximum order)
-        yref = Sid{j}(:,i); 
-        data = iddata( ...
-            [zeros(nPre,1); yref], ...
-            [zeros(nPre,1); ones(Nu,1)], ...
-            Tsid);
-        data.InterSample = 'zoh';
-        Gij   = tfest(data, np(i,j), 0, 'Ts', 0, opt);
-        G(i,j) = tf(Gij);
-        fitPct(i,j) = 100*(1-goodnessOfFit(lsim(Gij,ones(Nu,1),tu), Sid{j}(:,i),'NRMSE'));
-    end
-end
+options = optimoptions('fmincon', ...
+    'Display', 'iter', ...
+    'Algorithm', 'interior-point', ...
+    'OptimalityTolerance', 1e-8, ...
+    'StepTolerance', 1e-8);
 
-disp('Identified G(s) [cm/(cm^3/s)]:'); G
-disp('Fit [%] per channel:'); disp(fitPct)
+[theta_hat, V_min] = fmincon(objFun, theta0, [], [], [], [], lb, ub, [], options);
 
-%% Validation against the 25% and 50% nonlinear steps
+%% 4. Reconstruct the identified transfer function matrix G(s)
+g1 = theta_hat(1);  g2 = theta_hat(2);
+T1 = theta_hat(3);  T2 = theta_hat(4);
+T3 = theta_hat(5);  T4 = theta_hat(6);
+A1 = p(5);          A2 = p(6);
 
-% Each dataset keeps its own time vector
-Tcell = {T25_F1, T50_F1; T25_F2, T50_F2};
-Scell = {S25_F1, S50_F1; S25_F2, S50_F2};
-amp   = {'25%','50%'};
+s = tf('s');
+G = [ (g1*T1/A1)/(1 + T1*s),                  ((1 - g2)*T1/A1)/((1 + T1*s)*(1 + T3*s));
+      ((1 - g1)*T2/A2)/((1 + T2*s)*(1 + T4*s)), (g2*T2/A2)/(1 + T2*s) ];
 
-for j = 1:2
-    figure('Color','w');
-    for i = 1:2
-        subplot(2,1,i); hold on; grid on
+disp('Identified parameters [gamma1, gamma2, T1, T2, T3, T4]:');
+disp(theta_hat');
+disp('Identified Transfer Function G(s):');
+G
+%% 1. Build the actual linearized G_true at steady state (hss, p)
+a      = p(1:4);
+Atank  = p(5:8);
+gamma1 = p(9);
+gamma2 = p(10);
+g      = p(11);
 
-        for a = 1:2
-            Sn = interp1(Tcell{j,a}, Scell{j,a}(:,i), tu, 'linear', 'extrap');
-            plot(tu/60, Sn, 'LineWidth', 1.1, ...
-                 'DisplayName', [amp{a} ' nonlinear']);
+% Exact analytical tank time constants at steady state [s]
+T_true = (Atank ./ a) .* sqrt(2 * hss / g);
+T1_t = T_true(1); T2_t = T_true(2);
+T3_t = T_true(3); T4_t = T_true(4);
+A1   = Atank(1);  A2   = Atank(2);
+
+s = tf('s');
+G_true = [ (gamma1*T1_t/A1)/(1 + T1_t*s),                      ((1 - gamma2)*T1_t/A1)/((1 + T1_t*s)*(1 + T3_t*s));
+           ((1 - gamma1)*T2_t/A2)/((1 + T2_t*s)*(1 + T4_t*s)), (gamma2*T2_t/A2)/(1 + T2_t*s) ];
+
+%% 2. Simulate unit step responses on the same time grid
+t_plot = (0:Ts:tend)';
+[y_true, ~] = step(G_true, t_plot);   % N x 2 x 2 (time x output x input)
+[y_id,   ~] = step(G,      t_plot);   % N x 2 x 2
+
+%% 3. Plot 2x2 Step Response Comparison (Actual G vs. Identified G vs. Data)
+figure('Color', 'w');
+for i = 1:2          % Output h_i
+    for j = 1:2      % Input F_j
+        subplot(2, 2, (i-1)*2 + j);
+        
+        plot(t_plot/60, y_true(:, i, j), 'k-',  'LineWidth', 1.8); hold on;
+        plot(t_plot/60, y_id(:, i, j),   'r--', 'LineWidth', 1.6);
+        
+        % Optional: overlay the normalized experimental data used for identification
+        if j == 1
+            plot(t_id/60, S1_id(:, i), 'b:', 'LineWidth', 1.0);
+        else
+            plot(t_id/60, S2_id(:, i), 'b:', 'LineWidth', 1.0);
         end
-
-        if np(i,j) > 0
-            plot(tu/60, step(G(i,j), tu), '--k', ...
-                 'LineWidth', 1.2, 'DisplayName', 'Identified model');
-        end
-
+        
+        grid on;
         xlabel('Time [min]');
-        ylabel(sprintf('S_{%d%d}', i, j));
-
-        legend('Location','best');
+        ylabel(sprintf('S_{%d%d} [cm / (cm^3/s)]', i, j));
+        title(sprintf('Channel G_{%d%d}(s): F_%d \\rightarrow h_%d', i, j, j, i));
+        legend('Actual Linear G_{true}', 'Identified G_{id}', 'Normalized Data', 'Location', 'best');
     end
-    sgtitle(sprintf('Identified model vs nonlinear, input F_%d', j));
 end
+sgtitle('Step Response Comparison: Actual Linearized G vs. Identified G');
 
-%% Markov Parameters
+%% 4. Quantify Accuracy (Parameter Error & Step Response)
+theta_true = [gamma1; gamma2; T_true];
+paramNames = {'gamma1'; 'gamma2'; 'T1'; 'T2'; 'T3'; 'T4'};
+relErrorPct = 100 * (theta_hat - theta_true) ./ theta_true;
 
-Tm = 5;                         % Sampling time [s]
-Nm = 60;                        % Number of matrices H_1,...,H_Nm
-Gdisc = c2d(G, Tm, 'zoh');         % Discretization with piecewise-constant inputs
-tm = (0:Nm)' * Tm;
+ParamComparison = table(paramNames, theta_true, theta_hat, relErrorPct, ...
+    'VariableNames', {'Parameter', 'Actual', 'Identified', 'RelError_Pct'})
 
-hImpulse = impulse(Gdisc, tm);
-Hmodel = Tm * hImpulse(2:end,:,:); % Remove the direct term at t = 0 and correct the scaling
-
-% Markov coefficients from normalized nonlinear step responses
-S1m = interp1(T10_F1, S10_F1(:,1:2), tm);
-S2m = interp1(T10_F2, S10_F2(:,1:2), tm);
-
-Hdata = zeros(Nm,2,2);
-
-Hdata(:,:,1) = diff(S1m,1,1);
-Hdata(:,:,2) = diff(S2m,1,1);
-
-% Plot each input-output channel
-ell = (1:Nm)';
-
-figure('Color','w');
-
+% NRMSE 
 for i = 1:2
     for j = 1:2
-        subplot(2,2,(i-1)*2+j);
-
-        stem(ell, Hmodel(:,i,j), ...
-             'filled', 'MarkerSize',3);
-
-        grid on
-        ylabel(sprintf('H_{%d%d}',i,j));
+        yt = y_true(:, i, j);
+        yi = y_id(:, i, j);
+        fitPct = 100 * (1 - norm(yt - yi) / norm(yt - mean(yt)));
+        fprintf('G_%d%d Fit vs. Actual Linear G: %.2f%%\n', i, j, fitPct);
     end
 end
 
-sgtitle(sprintf('Markov parameters, T_m = %g s', Tm));
 
+%% Markov Parameters (Actual Linearized G_true vs. Identified G)
+
+Tm = 1;       % Sampling time [s]
+Nm = 300;     % Number of Markov matrices H_1,...,H_Nm
+
+% 1. Discretize both models with ZOH and extract state-space matrices
+[A_true, B_true, C_true, ~] = ssdata(c2d(G_true, Tm, 'zoh'));
+[A_id,   B_id,   C_id,   ~] = ssdata(c2d(G,      Tm, 'zoh'));
+
+ny = size(C_id, 1);
+nu = size(B_id, 2);
+
+Htrue  = zeros(Nm, ny, nu);
+Hmodel = zeros(Nm, ny, nu);
+
+% 2. Compute Markov parameters H_k in a loop
+for k = 1:Nm
+    Htrue(k, :, :)  = markov(C_true, A_true, B_true, k);
+    Hmodel(k, :, :) = markov(C_id,   A_id,   B_id,   k);
+end
+
+% 3. Plot each input-output channel
+k_vec = (1:Nm)';
+
+figure('Color', 'w');
+for i = 1:2
+    for j = 1:2
+        subplot(2, 2, (i-1)*2 + j);
+
+        plot(k_vec, Htrue(:,i,j),  'k-',  'LineWidth', 1.5); hold on;
+        plot(k_vec, Hmodel(:,i,j), 'r--', 'LineWidth', 1.5);
+
+        grid on;
+        xlabel('Sample index k');
+        ylabel(sprintf('H_{%d%d}(k)', i, j));
+        title(sprintf('Channel (%d,%d): F_%d \\rightarrow h_%d', i, j, j, i));
+        legend('Actual Linear G_{true}', 'Identified G_{id}', 'Location', 'best');
+    end
+end
+
+sgtitle(sprintf('Markov Parameters Comparison (T_m = %g s)', Tm));
 
 
 %% Keep results
@@ -506,8 +559,53 @@ Gidentified = G;
 save('FourTankSystem/data/identifiedModel.mat', 'Gidentified', 'us', 'p');
 
 Hidentified = Hmodel;
-Hstep = Hdata;
-save('FourTankSystem/data/markovProblem4.mat', 'Hidentified', 'Hstep', 'Tm', 'Nm', 'p', 'us');
+Hactual     = Htrue;
+save('FourTankSystem/data/markovProblem4.mat', 'Hidentified', 'Hactual', 'Tm', 'Nm', 'p', 'us');
 
 sysIdentifiedDisc = c2d(Gidentified, Ts, 'zoh');
 [Aid, Bid, Cyid, Did] = ssdata(sysIdentifiedDisc);
+
+%% Save all generated figures to ../figs/Problem4
+outDir = fullfile('FourTankSystem','figs', 'Problem4');
+if ~exist(outDir, 'dir')
+    mkdir(outDir);
+end
+
+% Descriptive filenames matching the exact order your script creates figures
+figNames = { ...
+    '01_step_F1_deterministic', ...
+    '02_norm_step_F1_deterministic', ...
+    '03_step_F2_deterministic', ...
+    '04_norm_step_F2_deterministic', ...
+    '05_step_F1_low_noise', ...
+    '06_norm_step_F1_low_noise', ...
+    '07_step_F1_med_noise', ...
+    '08_norm_step_F1_med_noise', ...
+    '09_step_F1_high_noise', ...
+    '10_norm_step_F1_high_noise', ...
+    '11_step_F2_low_noise', ...
+    '12_norm_step_F2_low_noise', ...
+    '13_step_F2_med_noise', ...
+    '14_norm_step_F2_med_noise', ...
+    '15_step_F2_high_noise', ...
+    '16_norm_step_F2_high_noise', ...
+    '17_step_comparison_Gtrue_vs_Gid', ...
+    '18_markov_parameters' ...
+};
+
+figs = findall(0, 'Type', 'figure');
+% Sort figures by their Figure Number (1 to 18)
+[~, idx] = sort([figs.Number]);
+figs = figs(idx);
+
+for k = 1:length(figs)
+    if k <= length(figNames)
+        fname = figNames{k};
+    else
+        fname = sprintf('figure_%02d', k);
+    end
+    
+    % Save as high-res PNG (use '.pdf' instead if writing a LaTeX report)
+    exportgraphics(figs(k), fullfile(outDir, [fname '.png']), 'Resolution', 300);
+end
+fprintf('Saved %d figures to %s\n', length(figs), outDir);

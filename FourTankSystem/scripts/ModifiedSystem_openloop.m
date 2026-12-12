@@ -21,7 +21,7 @@ nz = 2;
 t0 = 0;              % [s] Initial time
 sim_min = 20;        % [min] Simulation duration
 tf = sim_min*60;     % [s] Final time
-Ts = 10;             % [s] Sampling time
+Ts = 1;             % [s] Sampling time
 
 t = (t0:Ts:tf)';
 N = length(t);
