@@ -1,0 +1,51 @@
+% function [xPredictedNext, PpredictedNext] = CDEKFPredict(fa, Aa, sigma_k, tk, Delta_t, xFiltered, Pfiltered, u, theta)
+%     nxa = length(xFiltered);
+%     z   = [xFiltered; Pfiltered(:)];
+% 
+%     par.theta = theta;
+%     par.fa    = fa;
+%     par.Aa    = Aa;
+%     par.sigma_k    = sigma_k;
+%     par.nxa   = nxa;
+% 
+%     % Sub-step integration (10 steps over Delta_t) for numerical stability
+%     N_steps = 10;
+%     dt_sub  = Delta_t / N_steps;
+%     t_curr  = tk;
+% 
+%     for s = 1:N_steps
+%         [t_curr, z] = ForwardEuler(@odeCDEKF, t_curr, z, u, par, dt_sub);
+%         % Prevent non-physical negative tank masses during integration
+%         z(1:4) = max(z(1:4), 0);
+%     end
+% 
+%     xPredictedNext = z(1:nxa);
+%     PpredictedNext = reshape(z(nxa+1:end), nxa, nxa);
+%     PpredictedNext = 0.5 * (PpredictedNext + PpredictedNext');
+% end
+
+function [xPredictedNext, PpredictedNext] = CDEKFPredict(fa, Aa, sigma_k, tk, Delta_t, xFiltered, Pfiltered, u, theta)
+    % Time update (prediction) for Augmented CDEKF (states + disturbances)
+    nxa = length(xFiltered);
+
+    z0 = [xFiltered; Pfiltered(:)];
+
+    % Pack function handles and parameters into par
+    par.theta = theta;
+    par.fa = fa;
+    par.Aa = Aa;
+    par.sigma_k = sigma_k;
+    par.nxa = nxa;
+
+    % Solve ODEs numerically from tk to tkNext 
+    [~, zNext] = ForwardEuler(@odeCDEKF, tk, z0, u, par, Delta_t);
+    % rk4FixedStep(@odeCDEKF, tk, tkNext, z0, N_steps, u, par);
+    zNext(1:4) = max(zNext(1:4), 0);
+    
+    % Unpack predicted augmented state and covariance
+    xPredictedNext = zNext(1:nxa);
+    PpredictedNext = reshape(zNext(nxa+1:end), nxa, nxa);
+
+    % Enforce symmetry to prevent numerical drift
+    PpredictedNext = 0.5 * (PpredictedNext + PpredictedNext');
+end
