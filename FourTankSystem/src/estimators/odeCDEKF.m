@@ -1,16 +1,16 @@
 function dzdt = odeCDEKF(~, z, u, par)
     % Coupled differential equations for Augmented CDEKF propagation
-    nxa = par.nxa;
-    xa = z(1:nxa);
-    P = reshape(z(nxa+1:end), nxa, nxa);
+    nx = par.nx;
+    x = z(1:nx);
+    P = reshape(z(nx+1:end), nx, nx);
     
     % Drift, Jacobian, and diffusion matrix
-    dxadt = par.fa(xa, u, par.theta);
-    Aa = par.Aa(xa, u, par.theta);
-    sigma = par.sigma_k(xa, u, par.theta); 
+    dxdt = par.f(x, u, par.theta);
+    A = par.A(x, u, par.theta);
+    sigma = par.sigma_k(x, u, par.theta); 
     
     % Continuous-time Lyapunov differential equation for covariance
-    dPdt = Aa*P + P*Aa' + sigma*sigma';
+    dPdt = A*P + P*A' + sigma*sigma';
     
-    dzdt = [dxadt; dPdt(:)];
+    dzdt = [dxdt; dPdt(:)];
 end

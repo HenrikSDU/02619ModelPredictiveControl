@@ -1,6 +1,4 @@
 function C_k = C(xPredicted, theta)
-    % Analytical measurement Jacobian dg/dxa for Augmented CDEKF (2x6)
-    % xPredicted is the 6x1 augmented state vector [x; d]
     
     rho = theta(12, 1);     % Density of water [g/cm3]
     A_tank = theta(5:8, 1); % Tank cross-sectional areas [cm2]
