@@ -16,8 +16,8 @@ function [d, F3, F4] = GenerateDisturbances(t, Ts, disturbanceType, seed)
     N = length(t);
 
     % Mean disturbance flows [cm^3/s]
-    F3_mean = 20;
-    F4_mean = 20;
+    F3_mean = 50;
+    F4_mean = 30;
 
     % Initialize random number generator
     rng(seed);
