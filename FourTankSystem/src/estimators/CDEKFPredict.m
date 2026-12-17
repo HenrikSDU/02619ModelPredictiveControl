@@ -38,8 +38,25 @@ function [xPredictedNext, PpredictedNext] = CDEKFPredict(f, A, sigma_k, tk, Delt
     par.nx = nx;
 
     % Solve ODEs numerically from tk to tkNext 
-    [~, zNext] = ForwardEuler(@odeCDEKF, tk, z0, u, par, Delta_t);
+    %[~, zNext] = ForwardEuler(@odeCDEKF, tk, z0, u, par, Delta_t);
     % rk4FixedStep(@odeCDEKF, tk, tkNext, z0, N_steps, u, par);
+
+    % Internal integration steps; measurement interval is unchanged
+    maxInternalStep = 1;  % [s]
+    
+    nSteps = ceil(Delta_t/maxInternalStep);
+    dt = Delta_t/nSteps;
+    
+    zNext = z0;
+    
+    for j = 1:nSteps
+    
+        time = tk+(j-1)*dt;
+    
+        [~,zNext] = ForwardEuler( ...
+            @odeCDEKF,time,zNext,u,par,dt);
+    
+    end
     
     %N_steps = 10;
     %[~, zNext] = rk4FixedStep(@odeCDEKF, tk, tk + Delta_t, z0, N_steps, u, par);

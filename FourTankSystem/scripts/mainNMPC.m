@@ -2,13 +2,6 @@ clear;
 clc;
 close all;
 
-%% Project paths
-
-projectFolder = fileparts(fileparts(mfilename('fullpath')));
-addpath(genpath(fullfile(projectFolder,'src')));
-
-% CasADi must already be on the MATLAB path
-
 %% Parameters and equilibrium
 
 p = FourTankStandardParams();
@@ -167,10 +160,6 @@ for c = 1:numel(controllerNames)
         uPrevious = uk;
         Uinit = [Uoptimal(:,2:end),Uoptimal(:,end)];
 
-        fprintf( ...
-            '%s | %d/%d | cost %.4f | time %.3f s | %s\n', ...
-            name,k,N-1,info.cost,solveTime(k),status);
-
     end
 
     % Save this controller's results
@@ -305,57 +294,6 @@ end
 
 sgtitle('NMPC comparison: nonlinear plant and known states');
 
-%% Computation times and optimal costs
-
-figure('Color','w');
-
-subplot(2,1,1);
-hold on;
-
-for c = 1:numel(controllerNames)
-
-    res = results.(controllerNames{c});
-
-    plot(t(1:end-1)/60,res.solveTime, ...
-        'LineStyle',lineStyles{c}, ...
-        'Color',colors(c,:), ...
-        'Marker','o', ...
-        'MarkerSize',3, ...
-        'LineWidth',1.2, ...
-        'DisplayName',plotLabels{c});
-
-end
-
-yline(Ts,'r--','LineWidth',1.2, ...
-    'DisplayName','Sampling interval');
-
-xlabel('Time [min]');
-ylabel('Controller time [s]');
-legend('Location','best');
-grid on;
-
-subplot(2,1,2);
-hold on;
-
-for c = 1:numel(controllerNames)
-
-    res = results.(controllerNames{c});
-
-    plot(t(1:end-1)/60,res.optimalCost, ...
-        'LineStyle',lineStyles{c}, ...
-        'Color',colors(c,:), ...
-        'LineWidth',1.5, ...
-        'DisplayName',plotLabels{c});
-
-end
-
-xlabel('Time [min]');
-ylabel('Optimal cost');
-legend('Location','best');
-grid on;
-
-sgtitle('NMPC computation and objective comparison');
-
 %% First optimal predictions
 
 tPrediction = (1:Npred)*Ts;
@@ -391,33 +329,3 @@ for i = 1:2
 end
 
 sgtitle('Predictions computed at the initial instant');
-
-%% Differences: multiple shooting minus single shooting
-
-deltaZ = results.Multiple.Z-results.Single.Z;
-deltaU = results.Multiple.U-results.Single.U;
-
-figure('Color','w');
-
-for i = 1:2
-
-    subplot(2,2,i);
-
-    plot(t/60,deltaZ(i,:),'LineWidth',1.4);
-
-    xlabel('Time [min]');
-    ylabel(sprintf('\\Delta h_%d [cm]',i));
-    grid on;
-
-    subplot(2,2,2+i);
-
-    stairs(t/60,[deltaU(i,:),deltaU(i,end)], ...
-        'LineWidth',1.4);
-
-    xlabel('Time [min]');
-    ylabel(sprintf('\\Delta F_%d [cm^3/s]',i));
-    grid on;
-
-end
-
-sgtitle('Multiple shooting minus single shooting');
