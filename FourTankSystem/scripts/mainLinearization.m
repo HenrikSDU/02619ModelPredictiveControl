@@ -1,6 +1,6 @@
 clear;
 clc;
-close all;
+close all; 
 
 %% Parameters and operating point 
 
@@ -143,7 +143,7 @@ TimeConstantComparison = table(Channel, ...
 
 %% Discrete-time state-space model
 
-Ts = 5;  % Sampling time [s]
+Ts = 1;  % Sampling time [s]
 
 sysContinuous = ss(A, [B E], C, zeros(2,4));
 sysDiscrete = c2d(sysContinuous, Ts, 'zoh');

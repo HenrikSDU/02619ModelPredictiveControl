@@ -2,9 +2,10 @@ clear;
 clc;
 close all;
 
-%% Load the linearized discrete-time model
+%% Load the linearized discrete-time model from Problem 5
 
-data = load('linearModel.mat');
+modelDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data');
+data = load(fullfile(modelDir, 'linearModel.mat'));
 
 A = data.Adisc;
 B = data.Bdisc;
@@ -17,7 +18,7 @@ nz = size(Cz,1);
 
 %% Design the MPC
 
-Npred = 60;  % Prediction horizon: 60*5 = 300 s
+Npred = 60;  % Prediction horizon: Npred*Ts = 60 s for the saved model
 
 % Slides use weights inside squared norms
 Wz = eye(nz);
@@ -258,7 +259,7 @@ for i = 1:nz
 end
 
 
-%% LINEAR model for MPC and simulation + KALMAN FILTER
+%% Linear MPC with a stationary KF and a nonlinear plant
 
 % Stationary Kalman filter
 
@@ -391,7 +392,7 @@ for i = 1:nu
     grid on;
 end
 
-sgtitle('Unconstrained MPC: linear plant and known states');
+sgtitle('Unconstrained MPC: nonlinear plant and stationary KF');
 
 %% Plot the prediction made at the first instant
 
@@ -444,9 +445,7 @@ end
 
 sgtitle('Kalman estimation during MPC control');
 
-
-
-%% LINEAR model for MPC and simulation + KALMAN FILTER
+%% Linear MPC with a dynamic KF and a nonlinear plant
 
 % Dynamic Kalman filter
 
@@ -589,7 +588,7 @@ for i = 1:nu
     grid on;
 end
 
-sgtitle('Unconstrained MPC: linear plant and known states');
+sgtitle('Unconstrained MPC: nonlinear plant and dynamic KF');
 
 %% Plot the prediction made at the first instant
 
@@ -641,3 +640,81 @@ for i = 1:4
 end
 
 sgtitle('Kalman estimation during MPC control');
+
+%% MPC designed from the transfer function identified in Problem 4
+% Problem 4 identifies input-output dynamics rather than physical tank
+% masses. Its state-space realization therefore has its own state vector.
+identified = load(fullfile(modelDir, 'identifiedModel.mat'));
+assert(norm(identified.us - data.us) < 1e-9, ...
+       'The identified and physical models use different pump operating points.');
+
+sysIdentifiedDisc = ss(c2d(identified.Gidentified, Ts, 'zoh'));
+[Aid, Bid, Cid, Did] = ssdata(sysIdentifiedDisc);
+assert(norm(Did, 'fro') < 1e-10, ...
+       'The MPC prediction assumes no direct input-to-output term.');
+
+mpcIdentified = DesignUnconstrainedMPC(Aid, Bid, Cid, Npred, Wz, Wu, Wdu);
+
+% Simulate a closed loop on the identified model, starting at its
+% operating point. Its realization states are not physical tank masses.
+% This example gives the controller the simulated model state directly;
+% estimating those states from measurements is separate work.
+Xid = zeros(size(Aid,1), N);
+Uid = zeros(nu, N-1);
+uPreviousId = zeros(nu,1);
+firstPredictionId = [];
+
+for k = 1:N-1
+    [uk, ~, Zpredicted] = ComputeUnconstrainedMPC( ...
+        mpcIdentified, Xid(:,k), r, ubar, uPreviousId);
+
+    if k == 1
+        firstPredictionId = reshape(Zpredicted, nz, Npred);
+    end
+
+    Uid(:,k) = uk;
+    Xid(:,k+1) = Aid*Xid(:,k) + Bid*uk;
+    uPreviousId = uk;
+end
+
+ZidentifiedAbsolute = data.yss + Cid*Xid;
+UidentifiedAbsolute = data.us + Uid;
+
+figure('Color','w');
+for i = 1:nz
+    subplot(2,2,i);
+    plot(t/60, ZidentifiedAbsolute(i,:), 'LineWidth', 1.5);
+    hold on;
+    yline(zSetpoint(i), 'k--');
+    xlabel('Time [min]');
+    ylabel(sprintf('h_%d [cm]', i));
+    legend('Identified-model level', 'Setpoint', 'Location', 'best');
+    grid on;
+end
+for i = 1:nu
+    subplot(2,2,2+i);
+    stairs(t(1:end-1)/60, UidentifiedAbsolute(i,:), 'LineWidth', 1.5);
+    hold on;
+    yline(data.us(i), 'k:');
+    xlabel('Time [min]');
+    ylabel(sprintf('F_%d [cm^3/s]', i));
+    legend('Applied flow', 'Nominal flow', 'Location', 'best');
+    grid on;
+end
+sgtitle('Unconstrained MPC: identified model from Problem 4');
+
+figure('Color','w');
+for i = 1:nz
+    subplot(nz,1,i);
+    plot(tPrediction/60, data.yss(i) + firstPredictionId(i,:), ...
+         '--', 'LineWidth', 1.5);
+    hold on;
+    plot(t/60, ZidentifiedAbsolute(i,:), 'LineWidth', 1.3);
+    yline(zSetpoint(i), 'k:');
+    xlabel('Time [min]');
+    ylabel(sprintf('h_%d [cm]', i));
+    legend('Initial prediction', 'Closed-loop response', 'Setpoint', ...
+           'Location', 'best');
+    xlim([0 Npred*Ts/60]);
+    grid on;
+end
