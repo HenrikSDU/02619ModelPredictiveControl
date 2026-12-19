@@ -83,7 +83,9 @@ function [x,info] = qpsolver(H,g,l,u,A,bl,bu,xinit)
     bineq = [ bu(hasUpper);
              -bl(hasLower)];
 
-    options = optimoptions('quadprog', 'Algorithm','active-set', 'Display','off');
+    options = optimoptions('quadprog', ...
+    'Algorithm', 'interior-point-convex', ...
+    'Display', 'off');
 
     [x,fval,exitflag,output,lambda] = quadprog(H,g,Aineq,bineq,Aeq,beq,l,u,xinit,options);
 

@@ -1,6 +1,6 @@
 function [u,Uk,Zk,Ek,info] = ComputeInputSoftConstrainedMPC( ...
     mpc,x,r,ubar,uPrevious,previousPlan)
-% Solve the MPC QP and return the input, output, and slack predictions.
+    % Solve the MPC QP and return the input, output, and slack predictions.
 
     if nargin < 6
         previousPlan = [];
