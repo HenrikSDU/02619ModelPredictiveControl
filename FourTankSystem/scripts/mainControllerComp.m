@@ -53,11 +53,50 @@ Fdisc       = BuildFourTankDiscreteCasadi(casadiModel, Ts, nSubsteps);
 mpcNMPC     = DesignNMPCMultipleShooting(casadiModel, Fdisc, Npred, Wz, Wdu, uMin, uMax);
 mpcNMPC.N   = mpcNMPC.Npred;
 
+kp = 50;
+ti = 20;
+td = 2;
+plainP = struct( ...
+    'N',              Npred, ...
+    'Kp',             [kp; kp], ...
+    'Ti',             [inf; inf], ...
+    'Td',             [0; 0], ...
+    'Ts',             Ts, ...
+    'umin',           uMin, ...
+    'umax',           uMax, ...
+    'controllerType', 'P');
+
+plainPI = struct( ...
+    'N',              Npred, ...
+    'Kp',             [kp; kp], ...
+    'Ti',             [ti; ti], ...
+    'Td',             [0; 0], ...
+    'Ts',             Ts, ...
+    'umin',           uMin, ...
+    'umax',           uMax, ...
+    'controllerType', 'PI');
+
+
+plainPID = struct( ...
+    'N',              Npred, ...
+    'Kp',             [kp; kp], ...
+    'Ti',             [ti; ti], ...
+    'Td',             [td; td], ...
+    'Ts',             Ts, ...
+    'umin',           uMin, ...
+    'umax',           uMax, ...
+    'controllerType', 'PID');
+
+
+
 controllers = {
-    struct('label', 'Unconstrained LMPC', 'mpcType', 'unconstrained', 'mpc', mpcUncon)
-    struct('label', 'Input-constr. LMPC', 'mpcType', 'input',         'mpc', mpcInput)
-    struct('label', 'Soft-constr. LMPC',  'mpcType', 'soft',          'mpc', mpcSoft)
-    struct('label', 'NMPC (CasADi)',      'mpcType', 'nmpc',          'mpc', mpcNMPC)
+    %struct('label', 'Unconstrained LMPC', 'mpcType', 'unconstrained', 'mpc', mpcUncon)
+    %struct('label', 'Input-constr. LMPC', 'mpcType', 'input',         'mpc', mpcInput)
+    %struct('label', 'Soft-constr. LMPC',  'mpcType', 'soft',          'mpc', mpcSoft)
+    %struct('label', 'NMPC (CasADi)', 'mpcType', 'nmpc',          'mpc', mpcNMPC)
+    struct('label', 'P', 'mpcType', 'pid', 'mpc', plainP)
+    struct('label', 'PI', 'mpcType', 'pid', 'mpc', plainPI)
+    struct('label', 'PID', 'mpcType', 'pid', 'mpc', plainPID)
 };
 
 %% Augmented 6-state CD-EKF tuning (4 tank masses + 2 disturbances)
@@ -89,14 +128,16 @@ tExt = (0:Ts:(45*60 + Npred*Ts))';
 %   Tank 1: 20 cm (0-10 min), 30 cm (10-30 min), 20 cm (30-45 min)
 %   Tank 2: 30 cm (0-15 min), 35 cm (15-25 min), 25 cm (25-40 min), 30 cm (40-45 min)
 zRefSequence = zeros(2, Nt);
-zRefSequence(1, t <  10*60)             = 20;
-zRefSequence(1, t >= 10*60 & t < 30*60) = 30;
-zRefSequence(1, t >= 30*60)             = 20;
+offset_h1 = data.yss(1) - 20;
+zRefSequence(1, t <  10*60)             = 20 + offset_h1;
+zRefSequence(1, t >= 10*60 & t < 30*60) = 30 + offset_h1;
+zRefSequence(1, t >= 30*60)             = 20 + offset_h1;
 
-zRefSequence(2, t <  15*60)             = 30;
-zRefSequence(2, t >= 15*60 & t < 25*60) = 35;
-zRefSequence(2, t >= 25*60 & t < 40*60) = 25;
-zRefSequence(2, t >= 40*60)             = 30;
+offset_h2 = data.yss(2) - 30;
+zRefSequence(2, t <  15*60)             = 30 + offset_h2;
+zRefSequence(2, t >= 15*60 & t < 25*60) = 35 + offset_h2;
+zRefSequence(2, t >= 25*60 & t < 40*60) = 25 + offset_h2;
+zRefSequence(2, t >= 40*60)             = 30 + offset_h2;
 
 % Suite 2: Constant setpoint with a step change in disturbances F3 and F4
 zRefConstant = repmat(data.yss, 1, Nt);
@@ -140,15 +181,15 @@ for sIdx = 1:numel(suites)
         cfg.seed             = 1;
         cfg.kf               = cdekfParams;
         cfg.ubar             = zeros(nu, 1);
-        cfg.cProfile         = cProfile;
         cfg.useEstimatedDist = true;
         cfg.dStep            = suite.dStep;
 
-        if strcmpi(ctrl.mpcType, 'nmpc')
+        if any(strcmpi(ctrl.mpcType, {'nmpc', 'pid'}))
             cfg.r = suite.zRef;
         else
             cfg.r = suite.zRef - data.yss;
         end
+
 
         simOut = SimulateClosedLoop( ...
             t, data.xss, p, 'nonlinear', 'cdekf', 'fixed', ...
@@ -160,6 +201,8 @@ for sIdx = 1:numel(suites)
 
     PlotSuiteOverlay(simResults, labels, suite.name);
     PlotTrackingHistograms(simResults, labels, suite.name);
+    PrintPerformanceMetrics(simResults, labels, suite.name);
+
 end
 
 %% Local plotting helpers
@@ -213,7 +256,7 @@ end
 
 function PlotTrackingHistograms(simResults, labels, suiteTitle)
     nRuns = numel(simResults);
-    edges = -6:0.1:6;
+    edges = -15:0.1:15;
 
     palette = [0.27, 0.35, 0.85;
                0.65, 0.12, 0.12;
@@ -249,8 +292,8 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
         histogram(ax2, duVec, edges, ...
                   'FaceColor', col, 'FaceAlpha', 0.78, ...
                   'EdgeColor', 'k', 'EdgeAlpha', 0.35, 'LineWidth', 0.4);
-        xlim(ax2, [-6, 6]);
-        xticks(ax2, -6:2:6);
+        xlim(ax2, [-15, 15]);
+        xticks(ax2, -15:2:15);
         title(ax2, sprintf('%s — MV rate of change', labels{r}));
         grid(ax2, 'on');
         box(ax2, 'on');
@@ -260,4 +303,24 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
     end
 
     title(tl, suiteTitle);
+end
+
+function PrintPerformanceMetrics(simResults, labels, suiteTitle)
+    fprintf('\n=== Performance criteria: %s ===\n', suiteTitle);
+    fprintf('%-22s %12s %12s %12s\n', 'Controller', 'NISE', 'NIAE', 'NISdU');
+    fprintf('%s\n', repmat('-', 1, 61));
+
+    for r = 1:numel(simResults)
+        simOut = simResults{r};
+
+        e  = simOut.zRef - simOut.z;   % [nz x N]
+        du = diff(simOut.u, 1, 2);     % [nu x (M - 1)]
+
+        nise  = mean(sum(e.^2, 1));
+        niae  = mean(sum(abs(e), 1));
+        nisdu = mean(sum(du.^2, 1));
+
+        fprintf('%-22s %12.4f %12.4f %12.4f\n', ...
+                labels{r}, nise, niae, nisdu);
+    end
 end

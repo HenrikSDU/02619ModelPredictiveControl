@@ -46,6 +46,26 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
             [ukPhys, UkPlan, ~, ~] = ComputeNMPCMultipleShooting( ...
                 mpc, xHat, dHat, Rmat, uPrevPhys, Uinit);
             ukDev = ukPhys(:) - cfg.us;
+        
+        case 'pid'
+            yPhys = cfg.zss + cfg.Cz * xDev;
+            rPhys = cfg.r(:, min(k, size(cfg.r, 2)));
+
+            if isempty(previousPlan)
+                iState = zeros(nz, 1);
+                yPrev  = yPhys;
+            else
+                iState = previousPlan(:, 1);
+                yPrev  = previousPlan(:, 2);
+            end
+
+            [ukPhys, iState, yPrev] = PIDControl( ...
+                iState, yPrev, rPhys, yPhys, cfg.us, ...
+                mpc.Kp, mpc.Ti, mpc.Td, mpc.Ts, ...
+                mpc.umin, mpc.umax, mpc.controllerType);
+
+            UkPlan = [iState, yPrev];
+            ukDev  = ukPhys(:) - cfg.us;
 
         otherwise
             error('Unknown mpcType: %s', mpcType);

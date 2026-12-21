@@ -84,7 +84,7 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
         dHatLog(:, k) = dHat;
         
         rkStep = SliceHorizon(cfg.r, k, 1, nz);
-        if strcmpi(mpcType, 'nmpc')
+        if any(strcmpi(mpcType, {'nmpc', 'pid'}))
             zRefLog(:, k) = rkStep;
         else
             zRefLog(:, k) = cfg.zss + rkStep;
