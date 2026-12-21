@@ -191,3 +191,64 @@ end
 sgtitle('PRBS Excitation Inputs');
 
 
+%% 8. Nonlinear PEM (6 Parameters: a1..a4, gamma1..gamma2; A1..A4 Fixed)
+% Reduced parameter vector: theta6 = [a1; a2; a3; a4; gamma1; gamma2]
+idx6       = [1:4, 9:10];
+thetaTrue6 = p(idx6);
+theta0_6   = thetaTrue6 .* perturb(idx6);
+
+lb6 = [0.1*ones(4,1); 0.05; 0.05];
+ub6 = [5.0*ones(4,1); 0.95; 0.95];
+
+% Expand theta6 back to full 10-parameter vector with A1..A4 fixed at p(5:8)
+expandTheta6 = @(th6) [th6(1:4); p(5:8); th6(5:6)];
+
+objFun6 = @(th6) V_ML_CDEKF(expandTheta6(th6), t, uPhys, yMeas, p, cdekfNonAug, modelNonAug);
+% objFun6 = @(th6) V_ML_CDEKF(expandTheta6(th6), t, uPhys, yMeas, p, cdekfParams, modelAug);
+
+[thetaHat6, Vmin6] = fmincon(objFun6, theta0_6, [], [], [], [], lb6, ub6, [], options);
+
+% Parameter Comparison Table (6-Parameter Case)
+paramNames6 = paramNames(idx6);
+relErrPct6  = 100 * (thetaHat6 - thetaTrue6) ./ thetaTrue6;
+ParamTable6 = table(paramNames6, thetaTrue6, thetaHat6, relErrPct6)
+
+% Build full parameter struct with estimated a1..a4, gamma1..gamma2 and true A1..A4
+pHat6       = p;
+pHat6(1:10) = expandTheta6(thetaHat6);
+
+% Evaluate CD-EKF on the exact same Identification & Validation datasets
+[hHat6_id,  xHat6_id]  = runCDEKFOnData(t, uPhys, yMeas, pHat6, cdekfParams);
+[hHat6_val, xHat6_val] = runCDEKFOnData(t, uVal,  yVal,  pHat6, cdekfParams);
+
+% Goodness of Fit (6-Parameter Case)
+GOF_hat6_id  = (100 / ny) * sum(arrayfun(@(i) 1 - norm(yMeas(i,:) - hHat6_id(i,:))  / norm(yMeas(i,:) - mean(yMeas(i,:))), 1:ny));
+GOF_hat6_val = (100 / ny) * sum(arrayfun(@(i) 1 - norm(yVal(i,:)  - hHat6_val(i,:)) / norm(yVal(i,:) - mean(yVal(i,:))), 1:ny));
+
+fprintf('\n--- Goodness of Fit (GOF) | 6 Parameters (A Fixed) ---\n');
+fprintf('Identification Data | True Model: %.2f%% | 10-Param: %.2f%% | 6-Param: %.2f%%\n', ...
+    GOF_true_id, GOF_hat_id, GOF_hat6_id);
+fprintf('Validation Data     | True Model: %.2f%% | 10-Param: %.2f%% | 6-Param: %.2f%%\n', ...
+    GOF_true_val, GOF_hat_val, GOF_hat6_val);
+
+% Plot Comparison on Identification Dataset
+figure('Color', 'w');
+for i = 1:4
+    subplot(2, 2, i);
+    if i <= 2
+        plot(t/60, yMeas(i,:), 'Color', [0.75 0.75 0.75], 'LineWidth', 0.8); hold on;
+    end
+    plot(t/60, hTrue_plant(i,:), 'k-',  'LineWidth', 1.4); hold on;
+    plot(t/60, hTrue_id(i,:),    'b--', 'LineWidth', 1.2);
+    plot(t/60, hHat6_id(i,:),    'r-.', 'LineWidth', 1.3);
+    xlabel('Time [min]');
+    ylabel(sprintf('h_%d [cm]', i));
+    title(sprintf('Tank %d Level (6-Param PEM, A Fixed)', i));
+    if i <= 2
+        legend('Measured y_k', 'True Level', 'CD-EKF (True Params)', 'CD-EKF (6-Param Identified)', 'Location', 'best');
+    else
+        legend('True Level', 'CD-EKF (True Params)', 'CD-EKF (6-Param Identified)', 'Location', 'best');
+    end
+    grid on;
+end
+sgtitle('Identification Experiment & CD-EKF Estimates (6 Parameters, A Fixed)');

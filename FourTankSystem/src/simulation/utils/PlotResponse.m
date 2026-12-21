@@ -1,9 +1,10 @@
-function PlotResponse(simOut, zSetpoint, us, sc)
+function PlotResponse(simOut, us, sc)
     tMin        = simOut.t(:) / 60;
     nz          = size(simOut.z, 1);
     nu          = size(simOut.u, 1);
     hasEstimate = ~strcmpi(simOut.kfType, 'true');
-    zEstimated  = sc.Cz * (simOut.xHat - sc.xss) + simOut.z(:, 1) - sc.Cz * (simOut.x(:, 1) - sc.xss);
+    zEstimated  = sc.Cz * (simOut.xHat - sc.xss) + ...
+                  simOut.z(:, 1) - sc.Cz * (simOut.x(:, 1) - sc.xss);
 
     figure('Color', 'w');
 
@@ -13,11 +14,11 @@ function PlotResponse(simOut, zSetpoint, us, sc)
         hold on;
         if hasEstimate
             plot(tMin, zEstimated(i, :), '--', 'LineWidth', 1.2);
-            yline(zSetpoint(i), 'k:');
-            legend(sc.levelLabel, 'Estimated level', 'Setpoint', 'Location', 'best');
+            stairs(tMin, simOut.zRef(i, :), 'k:', 'LineWidth', 1.2);
+            legend(sc.levelLabel, 'Estimated level', 'Reference', 'Location', 'best');
         else
-            yline(zSetpoint(i), 'k--');
-            legend(sc.levelLabel, 'Setpoint', 'Location', 'best');
+            stairs(tMin, simOut.zRef(i, :), 'k--', 'LineWidth', 1.2);
+            legend(sc.levelLabel, 'Reference', 'Location', 'best');
         end
         xlabel('Time [min]');
         ylabel(sprintf('h_%d [cm]', i));

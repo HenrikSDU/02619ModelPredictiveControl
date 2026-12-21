@@ -1,10 +1,16 @@
 function [u,Uk,Zk] = ComputeUnconstrainedMPC(mpc,x,r,ubar,uPrevious)
 
-    % Constant references over the horizon
-    Rk = repmat(r,mpc.N,1);
+    rVec = r(:);
+    nz   = size(mpc.Phi_x, 1) / mpc.N;
+    if numel(rVec) == nz
+        Rk = repmat(rVec, mpc.N, 1);
+    else
+        Rk = rVec;
+    end
+
     Ubar = repmat(ubar,mpc.N,1);
 
-    % Free response: no estimated process-noise contribution
+    % Free response
     bk = mpc.Phi_x*x;
 
     ck = Rk - bk;

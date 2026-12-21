@@ -11,7 +11,14 @@ function [u,Uk,Zk,Ek,info] = ComputeInputSoftConstrainedMPC( ...
     uPrevious = uPrevious(:);
     assert(numel(uPrevious) == nu, 'uPrevious must match the input size.');
 
-    Rk = repmat(r(:),mpc.N,1);
+    rVec = r(:);
+    nz   = size(mpc.Phi_x, 1) / mpc.N;
+    if numel(rVec) == nz
+        Rk = repmat(rVec, mpc.N, 1);
+    else
+        Rk = rVec;
+    end
+
     Ubar = repmat(ubar(:),mpc.N,1);
     bk = mpc.Phi_x*x(:);
     gInput = mpc.Mz*(Rk - bk) + mpc.Mu*Ubar + mpc.Mdu*uPrevious;

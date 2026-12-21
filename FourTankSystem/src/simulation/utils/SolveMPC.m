@@ -3,18 +3,26 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
     xDev = xHat - cfg.xss;
     dDev = dHat - cfg.ds(:);
 
+    if size(cfg.r, 2) == 1
+        Rmat = repmat(cfg.r(:), 1, Npred);
+    else
+        idx  = min((k+1):(k+Npred), size(cfg.r, 2));
+        Rmat = cfg.r(:, idx);
+    end
+    Rstack = Rmat(:);
+
     switch lower(mpcType)
         case 'unconstrained'
             [ukDev, UkPlan, ~] = ComputeUnconstrainedMPC( ...
-                mpc, xDev, rk(1:nz), cfg.ubar, uPrevDev);
+                mpc, xDev, Rstack, cfg.ubar, uPrevDev);
 
         case 'input'
             [ukDev, UkPlan, ~] = ComputeInputConstrainedMPC( ...
-                mpc, xDev, rk(1:nz), cfg.ubar, uPrevDev, previousPlan);
+                mpc, xDev, Rstack, cfg.ubar, uPrevDev, previousPlan);
 
         case 'soft'
             [ukDev, UkPlan, ~, Ek] = ComputeInputSoftConstrainedMPC( ...
-                mpc, xDev, rk(1:nz), cfg.ubar, uPrevDev, previousPlan);
+                mpc, xDev, Rstack, cfg.ubar, uPrevDev, previousPlan);
 
         case 'softeconomic'
             cHorizon = reshape(cfg.cProfile(:, k:k+Npred-1), [], 1);
@@ -24,17 +32,10 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
                 dArg = [];
             end
             [ukDev, UkPlan, ~, Ek] = ComputeSoftEconomicMPC( ...
-                mpc, xDev, rk, cHorizon, uPrevDev, dArg);
+                mpc, xDev, Rstack, cHorizon, uPrevDev, dArg);
 
         case 'nmpc'
             uPrevPhys = cfg.us + uPrevDev;
-
-            if size(cfg.r, 2) == 1
-                Rref = repmat(cfg.r(:), 1, Npred);
-            else
-                idx  = min(k:(k+Npred-1), size(cfg.r, 2));
-                Rref = cfg.r(:, idx);
-            end
 
             if isempty(previousPlan)
                 Uinit = repmat(uPrevPhys, 1, Npred);
@@ -43,7 +44,7 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
             end
 
             [ukPhys, UkPlan, ~, ~] = ComputeNMPCMultipleShooting( ...
-                mpc, xHat, dHat, Rref, uPrevPhys, Uinit);
+                mpc, xHat, dHat, Rmat, uPrevPhys, Uinit);
             ukDev = ukPhys(:) - cfg.us;
 
         otherwise

@@ -40,6 +40,10 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
     Ts = t(2) - t(1);
     d  = GenerateDisturbances(t, Ts, distType, seed);
 
+    if isfield(cfg, 'dStep') && ~isempty(cfg.dStep)
+        d = d + cfg.dStep;
+    end
+
     % Lower Cholesky factor for measurement noise vk = LR * randn(ny, 1)
     LR = chol(cfg.R, 'lower');
 
@@ -54,6 +58,7 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
     slack   = zeros(nz, N-1);
     xHatLog = zeros(nxPlant, N);
     dHatLog = zeros(2, N);
+    zRefLog = zeros(nz, N);
     x(:, 1) = x0(:);
 
     % Initialize estimator
@@ -77,9 +82,15 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
             kfType, kfState, y(:, k), ukLastPhys, x(:, k), d(:, k), p, cfg);
         xHatLog(:, k) = xHat;
         dHatLog(:, k) = dHat;
-
+        
+        rkStep = SliceHorizon(cfg.r, k, 1, nz);
+        if strcmpi(mpcType, 'nmpc')
+            zRefLog(:, k) = rkStep;
+        else
+            zRefLog(:, k) = cfg.zss + rkStep;
+        end
         if k < N
-            rk = SliceHorizon(cfg.r, k, Npred, nz);
+             rk = SliceHorizon(cfg.r, k, Npred, nz);
 
             [ukDev, UkPlan, Ek] = SolveMPC( ...
                 mpc, mpcType, xHat, rk, uPrevDev, previousPlan, dHat, k, Npred, nz, cfg);
@@ -103,21 +114,22 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
         end
     end
 
-    simOut.t         = t;
-    simOut.x         = x;
-    simOut.h         = h;
-    simOut.yClean    = yClean;
-    simOut.y         = y;
-    simOut.vMeas     = vMeas;
-    simOut.z         = z;
-    simOut.u         = u;
-    simOut.d         = d;
-    simOut.slack     = slack;
-    simOut.xHat      = xHatLog;
-    simOut.dHat      = dHatLog;
+    simOut.t = t;
+    simOut.x = x;
+    simOut.h = h;
+    simOut.yClean = yClean;
+    simOut.y = y;
+    simOut.vMeas = vMeas;
+    simOut.z = z;
+    simOut.u = u;
+    simOut.d = d;
+    simOut.slack = slack;
+    simOut.xHat = xHatLog;
+    simOut.dHat = dHatLog;
+    simOut.zRef = zRefLog;
     simOut.hHat = xHatLog(1:4, :) ./ (rho * Atank);
     simOut.plantType = plantType;
-    simOut.kfType    = kfType;
-    simOut.distType  = distType;
-    simOut.mpcType   = mpcType;
+    simOut.kfType = kfType;
+    simOut.distType = distType;
+    simOut.mpcType = mpcType;
 end
