@@ -1,5 +1,5 @@
 function mpc = DesignInputSoftConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu, ...
-    us,uMin,uMax,zs,zMin,zMax,softWeight,duMin,duMax)
+    us,uMin,uMax,zs,zMin,zMax,softWeight,duMin,duMax,G)
 % Design an MPC with hard input bounds and soft output bounds.
 
     if nargin < 15
@@ -7,6 +7,9 @@ function mpc = DesignInputSoftConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu, ...
     end
     if nargin < 16
         duMax = [];
+    end
+    if nargin < 17
+        G = [];
     end
 
     nz = size(Cz,1);
@@ -22,7 +25,7 @@ function mpc = DesignInputSoftConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu, ...
            'softWeight must be positive and finite.');
 
     mpc = DesignInputConstrainedMPC( ...
-        A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,duMax);
+        A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,duMax,G);
 
     nSlack = N*nz;
     slackIdentity = eye(nSlack);

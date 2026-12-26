@@ -1,4 +1,8 @@
-function [u,Uk,Zk] = ComputeUnconstrainedMPC(mpc,x,r,ubar,uPrevious)
+function [u,Uk,Zk,info] = ComputeUnconstrainedMPC(mpc,x,r,ubar,uPrevious,w)
+
+    if nargin < 6
+        w = [];
+    end
 
     rVec = r(:);
     nz   = size(mpc.Phi_x, 1) / mpc.N;
@@ -8,22 +12,30 @@ function [u,Uk,Zk] = ComputeUnconstrainedMPC(mpc,x,r,ubar,uPrevious)
         Rk = rVec;
     end
 
-    Ubar = repmat(ubar,mpc.N,1);
+    Ubar      = repmat(ubar(:), mpc.N, 1);
+    uPrevious = uPrevious(:);
 
     % Free response
-    bk = mpc.Phi_x*x;
+    bk = mpc.Phi_x * x(:);
+    if isfield(mpc, 'Phi_w') && ~isempty(mpc.Phi_w) && ~isempty(w)
+        bk = bk + mpc.Phi_w * w(:);
+    end
 
     ck = Rk - bk;
 
     % Linear term
-    g = mpc.Mz*ck + mpc.Mu*Ubar + mpc.Mdu*uPrevious;
+    g = mpc.Mz * ck + mpc.Mu * Ubar + mpc.Mdu * uPrevious;
 
-    % Unconstrained optimum: H*Uk + g = 0
-    %[Uk,info] = qpsolver(mpc.H,g,[],[],[],[],[],[]);
-    Uk = -(mpc.H \ g); 
+    % Solve unconstrained QP via qpsolver
+    [Uk, info] = qpsolver(mpc.H, g, [], [], [], [], [], []);
+
+    if ~info.success
+        warning('ComputeUnconstrainedMPC:QPFailed', ...
+            'qpsolver did not converge (exitflag = %d).', info.exitflag);
+    end
 
     % First command and predicted outputs
-    u = Uk(1:mpc.nu);
-    Zk = bk + mpc.Gamma*Uk;
+    u  = Uk(1:mpc.nu);
+    Zk = bk + mpc.Gamma * Uk;
 
 end

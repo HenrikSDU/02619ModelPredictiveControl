@@ -28,7 +28,7 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
         cfg.ubar = zeros(nu, 1);
     end
     if ~isfield(cfg, 'useEstimatedDist')
-        cfg.useEstimatedDist = strcmpi(kfType, 'cdekf');
+        cfg.useEstimatedDist = any(strcmpi(kfType, {'cdekf', 'augkf'}));
     end
     if isfield(cfg, 'seed') && ~isempty(cfg.seed)
         seed = cfg.seed;

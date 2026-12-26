@@ -1,4 +1,4 @@
-function mpc = DesignInputConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,duMax)
+function mpc = DesignInputConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,duMax,G)
 % Design an MPC with absolute pump bounds and optional move bounds.
 % duMin and duMax are changes in flow per sample, not flow rates per second.
 
@@ -7,6 +7,9 @@ function mpc = DesignInputConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,d
     end
     if nargin < 12
         duMax = [];
+    end
+    if nargin < 13
+        G = [];
     end
 
     nu = size(B,2);
@@ -32,7 +35,7 @@ function mpc = DesignInputConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,d
                'Move bounds must be finite, include zero, and match the input size.');
     end
 
-    mpc = DesignUnconstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu);
+    mpc = DesignUnconstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,G);
 
     % The QP decision vector contains pump deviations from us.
     mpc.us = us;

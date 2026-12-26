@@ -13,16 +13,19 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
 
     switch lower(mpcType)
         case 'unconstrained'
+            [xMpc, wArg] = PrepareLMPCInputs(mpc, xDev, dDev, cfg);
             [ukDev, UkPlan, ~] = ComputeUnconstrainedMPC( ...
-                mpc, xDev, Rstack, cfg.ubar, uPrevDev);
+                mpc, xMpc, Rstack, cfg.ubar, uPrevDev, wArg);
 
         case 'input'
+            [xMpc, wArg] = PrepareLMPCInputs(mpc, xDev, dDev, cfg);
             [ukDev, UkPlan, ~] = ComputeInputConstrainedMPC( ...
-                mpc, xDev, Rstack, cfg.ubar, uPrevDev, previousPlan);
+                mpc, xMpc, Rstack, cfg.ubar, uPrevDev, previousPlan, wArg);
 
         case 'soft'
+            [xMpc, wArg] = PrepareLMPCInputs(mpc, xDev, dDev, cfg);
             [ukDev, UkPlan, ~, Ek] = ComputeInputSoftConstrainedMPC( ...
-                mpc, xDev, Rstack, cfg.ubar, uPrevDev, previousPlan);
+                mpc, xMpc, Rstack, cfg.ubar, uPrevDev, previousPlan, wArg);
 
         case 'softeconomic'
             cHorizon = reshape(cfg.cProfile(:, k:k+Npred-1), [], 1);

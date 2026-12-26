@@ -25,7 +25,7 @@ nSubsteps = 5;
 
 Wz         = eye(nz);
 Wu         = zeros(nu);                 % No penalty pulling u back to nominal us
-Wdu        = sqrt(1e-3) * eye(nu);
+Wdu        =  sqrt(10^-3)* eye(nu);
 softWeight = 1e4;
 
 
@@ -37,67 +37,90 @@ duMax = [40; 40];
 zMin = data.yss - [15; 15];
 zMax = data.yss + [15; 15];
 
-%% Design all five controllers
-
-mpcUncon = DesignUnconstrainedMPC(A, B, Cz, Npred, Wz, Wu, Wdu);
+% Non-augmented 4-state LMPC designs (with Phi_w from E)
+mpcUncon = DesignUnconstrainedMPC(A, B, Cz, Npred, Wz, Wu, Wdu, E);
 
 mpcInput = DesignInputConstrainedMPC( ...
-    A, B, Cz, Npred, Wz, Wu, Wdu, data.us, uMin, uMax, duMin, duMax);
+    A, B, Cz, Npred, Wz, Wu, Wdu, data.us, uMin, uMax, duMin, duMax, E);
 
 mpcSoft = DesignInputSoftConstrainedMPC( ...
     A, B, Cz, Npred, Wz, Wu, Wdu, ...
+    data.us, uMin, uMax, data.yss, zMin, zMax, softWeight, duMin, duMax, E);
+
+% Augmented 6-state LMPC designs
+Aaug = [A, E; zeros(2, 4), eye(2)];
+Baug = [B; zeros(2, 2)];
+Caug = [Cz, zeros(2, 2)];
+
+mpcUnconAug = DesignUnconstrainedMPC(Aaug, Baug, Caug, Npred, Wz, Wu, Wdu);
+
+mpcInputAug = DesignInputConstrainedMPC( ...
+    Aaug, Baug, Caug, Npred, Wz, Wu, Wdu, data.us, uMin, uMax, duMin, duMax);
+
+mpcSoftAug = DesignInputSoftConstrainedMPC( ...
+    Aaug, Baug, Caug, Npred, Wz, Wu, Wdu, ...
     data.us, uMin, uMax, data.yss, zMin, zMax, softWeight, duMin, duMax);
 
+% NMPC (CasADi) & PID controllers
 casadiModel = BuildFourTankCasadi(p);
 Fdisc       = BuildFourTankDiscreteCasadi(casadiModel, Ts, nSubsteps);
 mpcNMPC     = DesignNMPCMultipleShooting(casadiModel, Fdisc, Npred, Wz, Wdu, uMin, uMax);
 mpcNMPC.N   = mpcNMPC.Npred;
 
-kp = 50;
-ti = 20;
-td = 2;
-plainP = struct( ...
-    'N',              Npred, ...
-    'Kp',             [kp; kp], ...
-    'Ti',             [inf; inf], ...
-    'Td',             [0; 0], ...
-    'Ts',             Ts, ...
-    'umin',           uMin, ...
-    'umax',           uMax, ...
-    'controllerType', 'P');
+kp = 50; ti = 20; td = 2;
+plainP   = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [inf; inf], 'Td', [0; 0],   'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'P');
+plainPI  = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [0; 0],   'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PI');
+plainPID = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [td; td], 'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PID');
 
-plainPI = struct( ...
-    'N',              Npred, ...
-    'Kp',             [kp; kp], ...
-    'Ti',             [ti; ti], ...
-    'Td',             [0; 0], ...
-    'Ts',             Ts, ...
-    'umin',           uMin, ...
-    'umax',           uMax, ...
-    'controllerType', 'PI');
+%% 4. Estimator parameter structs
+sigmaMeasurement = 0.1;  % [cm]
+R = sigmaMeasurement^2 * eye(nz);
 
+rhoFluid   = p(12);
+Atank      = p(5:8);
+sigmaMass0 = rhoFluid * Atank * 1;
+sigmaFlow0 = [2; 2];
+sigma_F3   = 1.0;
+sigma_F4   = 1.0;
 
-plainPID = struct( ...
-    'N',              Npred, ...
-    'Kp',             [kp; kp], ...
-    'Ti',             [ti; ti], ...
-    'Td',             [td; td], ...
-    'Ts',             Ts, ...
-    'umin',           uMin, ...
-    'umax',           uMax, ...
-    'controllerType', 'PID');
+cdekfParams.R       = R;
+cdekfParams.P0      = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
+cdekfParams.x0_est  = [data.xss; data.d];
+cdekfParams.sigma_a = [zeros(4, 2); sigma_F3, 0; 0, sigma_F4];
 
+augKfParams.Q       = diag([sigma_F3^2, sigma_F4^2]) * Ts;
+augKfParams.P0      = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
+augKfParams.x0_est  = zeros(6, 1);
 
-
+%% Controller + Observer combinations 
 controllers = {
-    %struct('label', 'Unconstrained LMPC', 'mpcType', 'unconstrained', 'mpc', mpcUncon)
-    %struct('label', 'Input-constr. LMPC', 'mpcType', 'input',         'mpc', mpcInput)
-    %struct('label', 'Soft-constr. LMPC',  'mpcType', 'soft',          'mpc', mpcSoft)
-    %struct('label', 'NMPC (CasADi)', 'mpcType', 'nmpc',          'mpc', mpcNMPC)
-    struct('label', 'P', 'mpcType', 'pid', 'mpc', plainP)
-    struct('label', 'PI', 'mpcType', 'pid', 'mpc', plainPI)
-    struct('label', 'PID', 'mpcType', 'pid', 'mpc', plainPID)
+    % Non-augmented LMPC (4-state + Phi_w, AugKF) 
+    struct('label', 'Unconstrained LMPC (4-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'augkf', 'kf', augKfParams)
+    %struct('label', 'Input-constr. LMPC (4-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'augkf', 'kf', augKfParams)
+    %struct('label', 'Soft-constr. LMPC (4-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'augkf', 'kf', augKfParams)
+
+    % Non-augmented LMPC (4-state + Phi_w, CD-EKF) 
+    struct('label', 'Unconstrained LMPC (4-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'Input-constr. LMPC (4-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'Soft-constr. LMPC (4-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'cdekf', 'kf', cdekfParams)
+
+    % Augmented LMPC (6-state offset-free, AugKF) 
+    struct('label', 'Unconstrained LMPC (6-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams)
+    %struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams)
+    %struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams)
+
+    % Augmented LMPC (6-state offset-free, CD-EKF) 
+    struct('label', 'Unconstrained LMPC (6-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'Input-constr. LMPC (6-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams)
+
+    % NMPC (CD-EKF) & PIDs 
+    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams)
+    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'PID (CD-EKF)',                      'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams)
 };
+
 
 %% Augmented 6-state CD-EKF tuning (4 tank masses + 2 disturbances)
 
@@ -179,7 +202,8 @@ for sIdx = 1:numel(suites)
         cfg.Edisc            = E;
         cfg.R                = R;
         cfg.seed             = 1;
-        cfg.kf               = cdekfParams;
+        
+        cfg.kf               = ctrl.kf;
         cfg.ubar             = zeros(nu, 1);
         cfg.useEstimatedDist = true;
         cfg.dStep            = suite.dStep;
@@ -190,10 +214,10 @@ for sIdx = 1:numel(suites)
             cfg.r = suite.zRef - data.yss;
         end
 
-
         simOut = SimulateClosedLoop( ...
-            t, data.xss, p, 'nonlinear', 'cdekf', 'fixed', ...
+            t, data.xss, p, 'nonlinear', ctrl.kfType, 'fixed', ...
             ctrl.mpc, ctrl.mpcType, cfg);
+
 
         simResults{cIdx} = simOut;
         labels{cIdx}     = ctrl.label;
@@ -251,7 +275,7 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle)
         grid on;
     end
 
-    sgtitle(sprintf('Nonlinear plant + CD-EKF: %s', suiteTitle));
+    sgtitle(sprintf('Nonlinear plant: %s', suiteTitle));
 end
 
 function PlotTrackingHistograms(simResults, labels, suiteTitle)

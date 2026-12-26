@@ -27,6 +27,19 @@ function kfParams = KFInit(kfType, x0, ds, cfg)
             kfParams.Ppred = cfg.kf.P0;
             kfParams.Pfilt = cfg.kf.P0;
 
+        case 'augkf'
+            nx = numel(cfg.xss);
+            nd = numel(cfg.ds);
+            if isfield(cfg.kf, 'x0_est') && ~isempty(cfg.kf.x0_est)
+                kfParams.xPred = cfg.kf.x0_est(:);
+            else
+                kfParams.xPred = zeros(nx + nd, 1);
+            end
+            kfParams.xFilt = kfParams.xPred;
+            kfParams.Ppred = cfg.kf.P0;
+            kfParams.Pfilt = cfg.kf.P0;
+
+
         case 'true'
             kfParams.x = x0(:);
             kfParams.d = ds;

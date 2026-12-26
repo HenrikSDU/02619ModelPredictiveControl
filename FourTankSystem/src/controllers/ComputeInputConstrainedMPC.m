@@ -1,8 +1,11 @@
-function [u,Uk,Zk,info] = ComputeInputConstrainedMPC(mpc,x,r,ubar,uPrevious,previousPlan)
+function [u,Uk,Zk,info] = ComputeInputConstrainedMPC(mpc,x,r,ubar,uPrevious,previousPlan,w)
 % Compute a constrained input plan and return its first command.
 
     if nargin < 6
         previousPlan = [];
+    end
+    if nargin < 7
+        w = [];
     end
 
     nu = mpc.nu;
@@ -18,11 +21,17 @@ function [u,Uk,Zk,info] = ComputeInputConstrainedMPC(mpc,x,r,ubar,uPrevious,prev
     end
 
     Ubar = repmat(ubar(:),mpc.N,1);
+
+    % Free response
     bk = mpc.Phi_x*x(:);
+    if isfield(mpc, 'Phi_w') && ~isempty(mpc.Phi_w) && ~isempty(w)
+        bk = bk + mpc.Phi_w*w(:);
+    end
+
     g = mpc.Mz*(Rk - bk) + mpc.Mu*Ubar + mpc.Mdu*uPrevious;
 
     if isempty(previousPlan)
-        xinit = repmat(uPrevious,mpc.N,1);
+        xinit = repmat(uPrevious,mpc.N,1); 
     else
         previousPlan = previousPlan(:);
         assert(numel(previousPlan) == mpc.N*nu, ...
