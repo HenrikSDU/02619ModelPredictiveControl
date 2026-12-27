@@ -6,6 +6,7 @@ close all;
 
 modelDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'data');
 data     = load(fullfile(modelDir, 'linearModel.mat'));
+idData   = load(fullfile(modelDir, 'identifiedModelSS.mat'));
 
 A  = data.Adisc;
 B  = data.Bdisc;
@@ -17,6 +18,7 @@ p  = data.p;
 nx = size(A, 1);
 nu = size(B, 2);
 nz = size(Cz, 1);
+nd = numel(data.d);
 
 %% Shared controller parameters
 
@@ -61,6 +63,18 @@ mpcSoftAug = DesignInputSoftConstrainedMPC( ...
     Aaug, Baug, Caug, Npred, Wz, Wu, Wdu, ...
     data.us, uMin, uMax, data.yss, zMin, zMax, softWeight, duMin, duMax);
 
+% Augmented 6-state LMPC designs (Identified Model)
+AaugId = [idData.Adisc, idData.Edisc; zeros(nd, nx), eye(nd)];
+BaugId = [idData.Bdisc; zeros(nd, nu)];
+CaugId = [idData.Cdisc, zeros(nz, nd)];
+
+mpcUnconId = DesignUnconstrainedMPC(AaugId, BaugId, CaugId, Npred, Wz, Wu, Wdu);
+mpcInputId = DesignInputConstrainedMPC( ...
+    AaugId, BaugId, CaugId, Npred, Wz, Wu, Wdu, idData.us, uMin, uMax, duMin, duMax);
+mpcSoftId  = DesignInputSoftConstrainedMPC( ...
+    AaugId, BaugId, CaugId, Npred, Wz, Wu, Wdu, ...
+    idData.us, uMin, uMax, idData.yss, zMin, zMax, softWeight, duMin, duMax);
+
 % NMPC (CasADi) & PID controllers
 casadiModel = BuildFourTankCasadi(p);
 Fdisc       = BuildFourTankDiscreteCasadi(casadiModel, Ts, nSubsteps);
@@ -95,51 +109,38 @@ augKfParams.x0_est  = zeros(6, 1);
 %% Controller + Observer combinations 
 controllers = {
     % Non-augmented LMPC (4-state + Phi_w, AugKF) 
-    struct('label', 'Unconstrained LMPC (4-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'augkf', 'kf', augKfParams)
-    %struct('label', 'Input-constr. LMPC (4-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'augkf', 'kf', augKfParams)
-    %struct('label', 'Soft-constr. LMPC (4-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'augkf', 'kf', augKfParams)
+    %struct('label', 'Unconstrained LMPC (4-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    %struct('label', 'Input-constr. LMPC (4-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    %struct('label', 'Soft-constr. LMPC (4-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'augkf', 'kf', augKfParams, 'model', data)
 
     % Non-augmented LMPC (4-state + Phi_w, CD-EKF) 
-    struct('label', 'Unconstrained LMPC (4-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'Input-constr. LMPC (4-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'Soft-constr. LMPC (4-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'cdekf', 'kf', cdekfParams)
+    %struct('label', 'Unconstrained LMPC (4-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUncon,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'Input-constr. LMPC (4-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInput,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'Soft-constr. LMPC (4-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % Augmented LMPC (6-state offset-free, AugKF) 
-    struct('label', 'Unconstrained LMPC (6-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams)
-    %struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams)
-    %struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams)
+    struct('label', 'Unconstrained LMPC (Analytic, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    
+    % Identified Model (6-state Augmented LMPC, AugKF)
+    %struct('label', 'Unconstrained LMPC (Identified, AugKF)',   'mpcType', 'unconstrained', 'mpc', mpcUnconId,  'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
+    %struct('label', 'Input-constr. LMPC (ID, AugKF)',   'mpcType', 'input',         'mpc', mpcInputId,  'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
+    %struct('label', 'Soft-constr. LMPC (ID, AugKF)',    'mpcType', 'soft',          'mpc', mpcSoftId,   'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
 
-    % Augmented LMPC (6-state offset-free, CD-EKF) 
-    struct('label', 'Unconstrained LMPC (6-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'Input-constr. LMPC (6-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams)
+    % Augmented LMPC (6-state, CD-EKF) 
+    %struct('label', 'Unconstrained LMPC (6-st, CD-EKF)', 'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'Input-constr. LMPC (6-st, CD-EKF)', 'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % NMPC (CD-EKF) & PIDs 
-    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams)
-    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams)
-    %struct('label', 'PID (CD-EKF)',                      'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams)
+    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 };
 
 
-%% Augmented 6-state CD-EKF tuning (4 tank masses + 2 disturbances)
-
-sigmaMeasurement = 0.1;  % [cm]
-R = sigmaMeasurement^2 * eye(nz);
-
-rhoFluid   = p(12);
-Atank      = p(5:8);
-sigmaMass0 = rhoFluid * Atank * 1;  % 1 cm initial level std [g]
-sigmaFlow0 = [2; 2];                % [cm^3/s]
-sigma_F3   = 1.0;
-sigma_F4   = 1.0;
-
-cdekfParams.R       = R;
-cdekfParams.P0      = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
-cdekfParams.x0_est  = [data.xss; data.d];
-cdekfParams.sigma_a = [zeros(4, 2);
-                       sigma_F3, 0;
-                       0,        sigma_F4];
 
 %% Time vector, references (45 min total)
 
@@ -187,22 +188,23 @@ for sIdx = 1:numel(suites)
     labels     = cell(1, nCtrl);
 
     for cIdx = 1:nCtrl
-        ctrl = controllers{cIdx};
+                ctrl = controllers{cIdx};
+        m    = ctrl.model;
 
         cfg = struct();
-        cfg.xss              = data.xss;
-        cfg.us               = data.us;
-        cfg.ds               = data.d;
-        cfg.yss              = data.yss;
-        cfg.zss              = data.yss;
-        cfg.Adisc            = A;
-        cfg.Bdisc            = B;
-        cfg.Cdisc            = Cz;
-        cfg.Cz               = Cz;
-        cfg.Edisc            = E;
+        cfg.xss              = m.xss;
+        cfg.us               = m.us;
+        cfg.ds               = m.d;
+        cfg.yss              = m.yss;
+        cfg.zss              = m.yss;
+        cfg.Adisc            = m.Adisc;
+        cfg.Bdisc            = m.Bdisc;
+        cfg.Cdisc            = m.Cdisc;
+        cfg.Cz               = m.Cdisc;
+        cfg.Edisc            = m.Edisc;
         cfg.R                = R;
         cfg.seed             = 1;
-        
+
         cfg.kf               = ctrl.kf;
         cfg.ubar             = zeros(nu, 1);
         cfg.useEstimatedDist = true;
@@ -211,7 +213,7 @@ for sIdx = 1:numel(suites)
         if any(strcmpi(ctrl.mpcType, {'nmpc', 'pid'}))
             cfg.r = suite.zRef;
         else
-            cfg.r = suite.zRef - data.yss;
+            cfg.r = suite.zRef - m.yss;
         end
 
         simOut = SimulateClosedLoop( ...
@@ -230,66 +232,116 @@ for sIdx = 1:numel(suites)
 end
 
 %% Local plotting helpers
+function PrintPerformanceMetrics(simResults, labels, suiteTitle)
+    fprintf('\n=== Performance criteria: %s ===\n', suiteTitle);
+    fprintf('%-34s %12s %12s %12s\n', 'Controller', 'NISE', 'NIAE', 'NISdU');
+    fprintf('%s\n', repmat('-', 1, 73));
 
+    for r = 1:numel(simResults)
+        simOut = simResults{r};
+
+        e  = simOut.zRef - simOut.z;   % [nz x N]
+        du = diff(simOut.u, 1, 2);     % [nu x (M - 1)]
+
+        nise  = mean(sum(e.^2, 1));
+        niae  = mean(sum(abs(e), 1));
+        nisdu = mean(sum(du.^2, 1));
+
+        fprintf('%-34s %12.4f %12.4f %12.4f\n', ...
+                labels{r}, nise, niae, nisdu);
+    end
+end
 function PlotSuiteOverlay(simResults, labels, suiteTitle)
     tMin  = simResults{1}.t(:) / 60;
     nRuns = numel(simResults);
 
-    figure('Color', 'w');
+    % Bright, high-contrast 6-color palette
+    palette = [0.00, 0.45, 0.90;   % Bright Blue
+               0.90, 0.22, 0.21;   % Bright Red
+               0.00, 0.70, 0.35;   % Bright Emerald
+               0.98, 0.55, 0.00;   % Bright Orange
+               0.62, 0.25, 0.88;   % Bright Purple
+               0.00, 0.72, 0.85];  % Bright Cyan
 
+    fig = figure('Color', 'w', 'Position', [80, 60, 1100, 760]);
+    tl  = tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+
+    % Row 1: Controlled outputs h1, h2
+    hLines = gobjects(1, nRuns + 1);
     for i = 1:2
-        subplot(3, 2, i);
-        hold on;
+        ax = nexttile(i);
+        hold(ax, 'on');
         for r = 1:nRuns
-            plot(tMin, simResults{r}.z(i, :), 'LineWidth', 1.3);
+            col = palette(mod(r - 1, size(palette, 1)) + 1, :);
+            pRun = plot(ax, tMin, simResults{r}.z(i, :), 'Color', col, 'LineWidth', 1.4);
+            if i == 1
+                hLines(r) = pRun;
+            end
         end
-        stairs(tMin, simResults{1}.zRef(i, :), 'k--', 'LineWidth', 1.2);
-        xlabel('Time [min]');
-        ylabel(sprintf('h_%d [cm]', i));
+        pRef = stairs(ax, tMin, simResults{1}.zRef(i, :), 'k--', 'LineWidth', 1.3);
         if i == 1
-            legend([labels, {'Reference'}], 'Location', 'best');
+            hLines(end) = pRef;
         end
-        grid on;
+        ylabel(ax, sprintf('h_%d [cm]', i));
+        grid(ax, 'on');
+        box(ax, 'on');
     end
 
+    % Row 2: Manipulated inputs F1, F2
     for i = 1:2
-        subplot(3, 2, 2 + i);
-        hold on;
+        ax = nexttile(2 + i);
+        hold(ax, 'on');
         for r = 1:nRuns
-            stairs(tMin(1:end-1), simResults{r}.u(i, :), 'LineWidth', 1.2);
+            col = palette(mod(r - 1, size(palette, 1)) + 1, :);
+            stairs(ax, tMin(1:end-1), simResults{r}.u(i, :), 'Color', col, 'LineWidth', 1.3);
         end
-        xlabel('Time [min]');
-        ylabel(sprintf('F_%d [cm^3/s]', i));
-        grid on;
+        ylabel(ax, sprintf('F_%d [cm^3/s]', i));
+        grid(ax, 'on');
+        box(ax, 'on');
     end
 
+    % Row 3: True & estimated disturbances F3, F4
     for i = 1:2
-        subplot(3, 2, 4 + i);
-        hold on;
-        plot(tMin, simResults{1}.d(i, :), 'k-', 'LineWidth', 1.4);
+        ax = nexttile(4 + i);
+        hold(ax, 'on');
+        plot(ax, tMin, simResults{1}.d(i, :), 'k-', 'LineWidth', 1.5);
         for r = 1:nRuns
-            plot(tMin, simResults{r}.dHat(i, :), '--', 'LineWidth', 1.1);
+            col = palette(mod(r - 1, size(palette, 1)) + 1, :);
+            plot(ax, tMin, simResults{r}.dHat(i, :), '--', 'Color', col, 'LineWidth', 1.2);
         end
-        xlabel('Time [min]');
-        ylabel(sprintf('F_%d [cm^3/s]', i + 2));
-        grid on;
+        xlabel(ax, 'Time [min]');
+        ylabel(ax, sprintf('F_%d [cm^3/s]', i + 2));
+        grid(ax, 'on');
+        box(ax, 'on');
     end
 
-    sgtitle(sprintf('Nonlinear plant: %s', suiteTitle));
+    % Shared horizontal legend across the top
+    lgd = legend(hLines, [labels, {'Reference / True d'}], ...
+                 'Orientation', 'horizontal', ...
+                 'NumColumns', min(nRuns + 1, 3), ...
+                 'FontSize', 9.5);
+    lgd.Layout.Tile = 'north';
+
+    title(tl, sprintf('Nonlinear plant: %s', suiteTitle), 'FontWeight', 'bold');
+
+    ExportControllerFig(fig, ['overlay_', suiteTitle]);
 end
 
 function PlotTrackingHistograms(simResults, labels, suiteTitle)
     nRuns = numel(simResults);
     edges = -15:0.1:15;
 
-    palette = [0.27, 0.35, 0.85;
-               0.65, 0.12, 0.12;
-               0.08, 0.55, 0.25;
-               0.85, 0.45, 0.10;
-               0.48, 0.22, 0.65];
+    % Matching bright 6-color palette
+    palette = [0.00, 0.45, 0.90;   % Bright Blue
+               0.90, 0.22, 0.21;   % Bright Red
+               0.00, 0.70, 0.35;   % Bright Emerald
+               0.98, 0.55, 0.00;   % Bright Orange
+               0.62, 0.25, 0.88;   % Bright Purple
+               0.00, 0.72, 0.85];  % Bright Cyan
 
-    figure('Color', 'w');
-    tl = tiledlayout(nRuns, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+    figHeight = max(550, 155 * nRuns);
+    fig = figure('Color', 'w', 'Position', [100, 50, 1000, figHeight]);
+    tl  = tiledlayout(nRuns, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
 
     for r = 1:nRuns
         simOut = simResults{r};
@@ -300,8 +352,8 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
 
         ax1 = nexttile(2 * r - 1);
         histogram(ax1, errVec, edges, ...
-                  'FaceColor', col, 'FaceAlpha', 0.78, ...
-                  'EdgeColor', 'k', 'EdgeAlpha', 0.35, 'LineWidth', 0.4);
+                  'FaceColor', col, 'FaceAlpha', 0.85, ...
+                  'EdgeColor', 'k', 'EdgeAlpha', 0.30, 'LineWidth', 0.4);
         xlim(ax1, [-6, 6]);
         xticks(ax1, -6:2:6);
         ylabel(ax1, 'Frequency');
@@ -314,8 +366,8 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
 
         ax2 = nexttile(2 * r);
         histogram(ax2, duVec, edges, ...
-                  'FaceColor', col, 'FaceAlpha', 0.78, ...
-                  'EdgeColor', 'k', 'EdgeAlpha', 0.35, 'LineWidth', 0.4);
+                  'FaceColor', col, 'FaceAlpha', 0.85, ...
+                  'EdgeColor', 'k', 'EdgeAlpha', 0.30, 'LineWidth', 0.4);
         xlim(ax2, [-15, 15]);
         xticks(ax2, -15:2:15);
         title(ax2, sprintf('%s — MV rate of change', labels{r}));
@@ -326,25 +378,24 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
         end
     end
 
-    title(tl, suiteTitle);
+    title(tl, suiteTitle, 'FontWeight', 'bold');
+
+    ExportControllerFig(fig, ['histograms_', suiteTitle]);
 end
 
-function PrintPerformanceMetrics(simResults, labels, suiteTitle)
-    fprintf('\n=== Performance criteria: %s ===\n', suiteTitle);
-    fprintf('%-22s %12s %12s %12s\n', 'Controller', 'NISE', 'NIAE', 'NISdU');
-    fprintf('%s\n', repmat('-', 1, 61));
-
-    for r = 1:numel(simResults)
-        simOut = simResults{r};
-
-        e  = simOut.zRef - simOut.z;   % [nz x N]
-        du = diff(simOut.u, 1, 2);     % [nu x (M - 1)]
-
-        nise  = mean(sum(e.^2, 1));
-        niae  = mean(sum(abs(e), 1));
-        nisdu = mean(sum(du.^2, 1));
-
-        fprintf('%-22s %12.4f %12.4f %12.4f\n', ...
-                labels{r}, nise, niae, nisdu);
+function ExportControllerFig(fig, rawName)
+    projectRoot = fileparts(fileparts(mfilename('fullpath')));
+    outDir      = fullfile(projectRoot, 'figs', 'ControllerPerf');
+    if ~exist(outDir, 'dir')
+        mkdir(outDir);
     end
+
+    safeName = lower(regexprep(rawName, '[^a-zA-Z0-9]+', '_'));
+    safeName = regexprep(safeName, '^_|_$', '');
+
+    exportgraphics(fig, fullfile(outDir, [safeName, '.pdf']), 'ContentType', 'vector');
+    exportgraphics(fig, fullfile(outDir, [safeName, '.png']), 'Resolution', 300);
 end
+
+
+

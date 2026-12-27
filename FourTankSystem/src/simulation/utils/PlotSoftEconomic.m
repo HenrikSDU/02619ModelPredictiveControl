@@ -42,5 +42,5 @@ function PlotSoftEconomic(simOut, uMin, uMax, us, cRealized)
         ylabel(sprintf('Cost c_%d', i));
         grid on;
     end
-    sgtitle('Soft Economic MPC: nonlinear plant and CD-EKF');
+    sgtitle('Soft Economic MPC: nonlinear plant + AugKF');
 end

@@ -564,7 +564,35 @@ save('FourTankSystem/data/markovProblem4.mat', 'Hidentified', 'Hactual', 'Tm', '
 
 sysIdentifiedDisc = c2d(Gidentified, Ts, 'zoh');
 [Aid, Bid, Cyid, Did] = ssdata(sysIdentifiedDisc);
+A1 = p(5);  A2 = p(6);  rhoFluid = p(12);
 
+Ac_id = [-1/T1,  0,     1/T3,  0;
+          0,    -1/T2,  0,     1/T4;
+          0,     0,    -1/T3,  0;
+          0,     0,     0,    -1/T4];
+
+Bc_id = [g1,     0;
+         0,      g2;
+         0,      1 - g2;
+         1 - g1, 0];
+
+Ec_id = [0, 0;
+         0, 0;
+         1, 0;
+         0, 1];
+
+Cdisc = [1/(rhoFluid*A1), 0,               0, 0;
+         0,               1/(rhoFluid*A2), 0, 0];
+
+% Discretize [Bc_id, Ec_id] together with zero-order hold
+[Adisc, BEdisc] = c2dzoh(Ac_id, [Bc_id, Ec_id], Ts);
+Bdisc = BEdisc(:, 1:2);
+Edisc = BEdisc(:, 3:4);
+
+save('FourTankSystem/data/identifiedModelSS.mat', ...
+     'Gidentified', 'theta_hat', ...
+     'Adisc', 'Bdisc', 'Cdisc', 'Edisc', ...
+     'xss', 'us', 'd', 'yss', 'Ts', 'p');
 %% Save all generated figures to ../figs/Problem4
 outDir = fullfile('FourTankSystem','figs', 'Problem4');
 if ~exist(outDir, 'dir')

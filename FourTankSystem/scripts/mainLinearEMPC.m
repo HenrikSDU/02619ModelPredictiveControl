@@ -32,8 +32,7 @@ rho     = [10^5; 10^5];
 mpc = DesignSoftEconomicMPC( ...
     A, B, C, Npred, rho, data.us, uMin, uMax, data.yss, E, duMin, duMax);
 
-%% Augmented CD-EKF parameters (4 tank masses + 2 disturbances)
-
+%% Augmented linear KF parameters (4 state deviations + 2 disturbance deviations)
 sigmaMeasurement = 0.1;  % [cm]
 R = sigmaMeasurement^2 * eye(ny);
 
@@ -44,12 +43,10 @@ sigmaFlow0 = [2; 2];                % [cm^3/s]
 sigma_F3   = 1.0;
 sigma_F4   = 1.0;
 
-cdekfParams.R       = R;
-cdekfParams.P0      = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
-cdekfParams.x0_est  = [data.xss; data.d];
-cdekfParams.sigma_a = [zeros(4, 2);
-                       sigma_F3, 0;
-                       0,        sigma_F4];
+augKfParams.Q      = diag([sigma_F3^2, sigma_F4^2]) * Ts;
+augKfParams.P0     = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
+augKfParams.x0_est = zeros(6, 1);
+
 
 %% Simulation settings and pumping cost profile
 
@@ -74,7 +71,7 @@ cfg.Cz               = C;
 cfg.Edisc            = E;
 cfg.R                = R;
 cfg.seed             = 1;
-cfg.kf               = cdekfParams;
+cfg.kf = augKfParams;
 cfg.r                = r;
 cfg.cProfile         = cost_u;
 cfg.useEstimatedDist = true;
@@ -82,8 +79,9 @@ cfg.useEstimatedDist = true;
 %% Closed-loop simulation
 
 simOut = SimulateClosedLoop( ...
-    t, data.xss, p, 'nonlinear', 'cdekf', 'fixed', ...
+    t, data.xss, p, 'nonlinear', 'augkf', 'fixed', ...
     mpc, 'softEconomic', cfg);
+
 
 %% Constraint checks and summary
 
