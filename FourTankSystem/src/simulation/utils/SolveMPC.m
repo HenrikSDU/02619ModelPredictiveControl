@@ -37,6 +37,22 @@ function [ukDev, UkPlan, Ek] = SolveMPC(mpc, mpcType, xHat, rk, uPrevDev, previo
             [ukDev, UkPlan, ~, Ek] = ComputeSoftEconomicMPC( ...
                 mpc, xDev, Rstack, cHorizon, uPrevDev, dArg);
 
+        case 'nonlineareconomic'
+            uPrevPhys = cfg.us + uPrevDev;
+
+            if isempty(previousPlan)
+                Uinit = repmat(uPrevPhys, 1, Npred);
+            else
+                Uinit = [previousPlan(:, 2:end), previousPlan(:, end)];
+            end
+
+            % Minimum levels in cfg.r are deviations, the NLP uses physical values
+            [ukPhys, UkPlan, ~, Ek] = ComputeNonlinearEconomicMPC( ...
+                mpc, xHat, dHat, cfg.zss + Rmat, ...
+                cfg.cProfile(:, k:k+Npred-1), uPrevPhys, Uinit);
+            ukDev = ukPhys(:) - cfg.us;
+            Ek    = Ek(:);
+
         case 'nmpc'
             uPrevPhys = cfg.us + uPrevDev;
 
