@@ -3,8 +3,9 @@ clc;
 close all;
 
 % Problem 13: nonlinear economic MPC compared with the linear economic MPC.
-% Both controllers get the same nonlinear plant, CD-EKF, cost, noise and
-% constraints. Two scenarios are simulated:
+% Both controllers get the same nonlinear plant, cost, noise and constraints.
+% The linear one uses the augmented linear Kalman filter, the nonlinear one
+% the CD-EKF. Two scenarios are simulated:
 %   1. Same as in mainLinearEMPC.m, close to the operating point
 %   2. Minimum levels further away from the operating point
 
@@ -54,6 +55,15 @@ kf.R       = R;
 kf.P0      = blkdiag(diag(sigmaMass0.^2), diag(sigmaFlow0.^2));
 kf.x0_est  = [data.xss; data.d];
 kf.sigma_a = [zeros(4, 2); eye(2)];
+
+%% Augmented linear Kalman filter parameters (for the linear economic MPC)
+
+kfAug.P0     = kf.P0;
+kfAug.x0_est = zeros(6, 1);               % Deviations from the operating point
+kfAug.Q      = eye(2) * Ts;
+
+kfTypes  = {'augkf', 'cdekf'};
+kfParams = {kfAug, kf};
 
 %% Nonlinear prediction model
 
@@ -108,8 +118,9 @@ for s = 1:numel(scenarios)
             'mean h1-min', 'mean h2-min', 'below [%]', 'ms/step');
 
     for i = 1:2
+        cfg.kf = kfParams{i};
         timer = tic;
-        out   = SimulateClosedLoop(t, data.xss, p, 'nonlinear', 'cdekf', ...
+        out   = SimulateClosedLoop(t, data.xss, p, 'nonlinear', kfTypes{i}, ...
                                    'fixed', mpcs{i}, mpcTypes{i}, cfg);
         msPerStep = 1000 * toc(timer) / (numel(t) - 1);
         results{i} = out;
