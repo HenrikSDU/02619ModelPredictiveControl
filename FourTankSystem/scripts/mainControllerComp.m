@@ -119,9 +119,9 @@ controllers = {
     %struct('label', 'Soft-constr. LMPC (4-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoft,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % Augmented LMPC (6-state offset-free, AugKF) 
-    struct('label', 'Unconstrained LMPC (Analytic, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Unconstrained LMPC (6-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    %struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    %struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
     
     % Identified Model (6-state Augmented LMPC, AugKF)
     %struct('label', 'Unconstrained LMPC (Identified, AugKF)',   'mpcType', 'unconstrained', 'mpc', mpcUnconId,  'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
@@ -134,10 +134,10 @@ controllers = {
     %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % NMPC (CD-EKF) & PIDs 
-    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    %struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 };
 
 
@@ -170,25 +170,47 @@ dStep(1, t >= 10*60) =  10;   % +10 cm^3/s step in F3 at 10 min
 dStep(2, t >= 25*60) =  -5;   %  -5 cm^3/s step in F4 at 25 min
 
 
-%% Define both test suites (all nonlinear plant + CD-EKF)
+%% Define test scenarios
 
-suites = {
-    struct('name', 'Stepped reference tracking (nominal disturbances)', ...
+scenarios = {
+    struct('name', 'Stepped reference tracking (linear plant)', ...
+           'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step', ...
+    struct('name', 'Constant setpoint with disturbance step (linear plant)', ...
+           'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
+    struct('name', 'Stepped reference tracking (nonlinear plant)', ...
+           'plantType', 'nonlinear', 'distType', 'piecewise', ...
+           'zRef', zRefSequence, 'dStep', zeros(2, Nt))
+    struct('name', 'Constant setpoint with disturbance step (nonlinear plant)', ...
+           'plantType', 'nonlinear', 'distType', 'piecewise', ...
+           'zRef', zRefConstant, 'dStep', dStep)
+    % Example with stochastic/piecewise disturbances:
+    % struct('name', 'Stepped reference tracking (piecewise disturbances)', ...
+    %        'plantType', 'nonlinear', 'distType', 'piecewise', ...
+    %        'zRef', zRefSequence, 'dStep', zeros(2, Nt))
 };
 
+%% Controllers for which movies will be rendered
+movieLabels = {
+    %'Soft-constr. LMPC (6-st, AugKF)'
+    %'NMPC (CD-EKF)'
+    %'Unconstrained LMPC (6-st, AugKF)'
+    %'PI (CD-EKF)'
+};
+movieDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'figs', 'Problem11');
+pastMinutes = 1.5;
+frameStep = 3;
 %% Run all scenarios and plot
 
-for sIdx = 1:numel(suites)
-    suite      = suites{sIdx};
+for sIdx = 1:numel(scenarios)
+    scenario   = scenarios{sIdx};
     nCtrl      = numel(controllers);
     simResults = cell(1, nCtrl);
     labels     = cell(1, nCtrl);
 
     for cIdx = 1:nCtrl
-                ctrl = controllers{cIdx};
+        ctrl = controllers{cIdx};
         m    = ctrl.model;
 
         cfg = struct();
@@ -208,27 +230,49 @@ for sIdx = 1:numel(suites)
         cfg.kf               = ctrl.kf;
         cfg.ubar             = zeros(nu, 1);
         cfg.useEstimatedDist = true;
-        cfg.dStep            = suite.dStep;
+        cfg.dStep            = scenario.dStep;
 
         if any(strcmpi(ctrl.mpcType, {'nmpc', 'pid'}))
-            cfg.r = suite.zRef;
+            cfg.r = scenario.zRef;
         else
-            cfg.r = suite.zRef - m.yss;
+            cfg.r = scenario.zRef - m.yss;
         end
 
         simOut = SimulateClosedLoop( ...
-            t, data.xss, p, 'nonlinear', ctrl.kfType, 'fixed', ...
-            ctrl.mpc, ctrl.mpcType, cfg);
+                t, data.xss, p, scenario.plantType, ctrl.kfType, scenario.distType, ...
+                ctrl.mpc, ctrl.mpcType, cfg);
 
 
         simResults{cIdx} = simOut;
         labels{cIdx}     = ctrl.label;
+        
+        % if ismember(ctrl.label, movieLabels) && ~strcmpi(ctrl.mpcType, 'pid')
+        %     rawName    = sprintf('%s_%s_%s', scenario.plantType, scenario.name, ctrl.label);
+        %     safeName   = regexprep(lower(regexprep(rawName, '[^a-zA-Z0-9]+', '_')), '^_|_$', '');
+        %     moviePath  = fullfile(movieDir, [safeName, '.mp4']);
+        %     movieTitle = sprintf('%s (%s plant) — %s', ctrl.label, scenario.plantType, scenario.name);
+        % 
+        %     MakeMPCMovie(simOut, {ctrl.label}, moviePath, movieTitle, pastMinutes, frameStep);
+        % end
+
+
+    end
+    
+    % Filter active controllers matching movieLabels
+    isMovieCtrl = ismember(labels, movieLabels);
+    if any(isMovieCtrl)
+        rawName    = sprintf('%s_%s_comparison', scenario.plantType, scenario.name);
+        safeName   = regexprep(lower(regexprep(rawName, '[^a-zA-Z0-9]+', '_')), '^_|_$', '');
+        moviePath  = fullfile(movieDir, [safeName, '.mp4']);
+        movieTitle = sprintf('%s plant — %s', ...
+            [upper(scenario.plantType(1)), lower(scenario.plantType(2:end))], scenario.name);
+
+        MakeMPCMovie(simResults(isMovieCtrl), labels(isMovieCtrl), moviePath, movieTitle, 1.5, 3);
     end
 
-    PlotSuiteOverlay(simResults, labels, suite.name);
-    PlotTrackingHistograms(simResults, labels, suite.name);
-    PrintPerformanceMetrics(simResults, labels, suite.name);
-
+    PlotSuiteOverlay(simResults, labels, scenario.name, scenario.plantType);
+    PlotTrackingHistograms(simResults, labels, scenario.name);
+    PrintPerformanceMetrics(simResults, labels, scenario.name);
 end
 
 %% Local plotting helpers
@@ -251,7 +295,11 @@ function PrintPerformanceMetrics(simResults, labels, suiteTitle)
                 labels{r}, nise, niae, nisdu);
     end
 end
-function PlotSuiteOverlay(simResults, labels, suiteTitle)
+function PlotSuiteOverlay(simResults, labels, suiteTitle, plantType)
+    if nargin < 4 || isempty(plantType)
+        plantType = 'nonlinear';
+    end
+
     tMin  = simResults{1}.t(:) / 60;
     nRuns = numel(simResults);
 
@@ -304,16 +352,17 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle)
     for i = 1:2
         ax = nexttile(4 + i);
         hold(ax, 'on');
-        plot(ax, tMin, simResults{1}.d(i, :), 'k-', 'LineWidth', 1.5);
+        plot(ax, tMin, simResults{1}.d(i, :), 'k-', 'LineWidth', 0.9);
         for r = 1:nRuns
             col = palette(mod(r - 1, size(palette, 1)) + 1, :);
-            plot(ax, tMin, simResults{r}.dHat(i, :), '--', 'Color', col, 'LineWidth', 1.2);
+            plot(ax, tMin, simResults{r}.dHat(i, :), '-', 'Color', col, 'LineWidth', 1.3);
         end
         xlabel(ax, 'Time [min]');
         ylabel(ax, sprintf('F_%d [cm^3/s]', i + 2));
         grid(ax, 'on');
         box(ax, 'on');
     end
+
 
     % Shared horizontal legend across the top
     lgd = legend(hLines, [labels, {'Reference / True d'}], ...
@@ -322,7 +371,8 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle)
                  'FontSize', 9.5);
     lgd.Layout.Tile = 'north';
 
-    title(tl, sprintf('Nonlinear plant: %s', suiteTitle), 'FontWeight', 'bold');
+    plantLabel = [upper(plantType(1)), lower(plantType(2:end))];
+    title(tl, sprintf('%s plant: %s', plantLabel, suiteTitle), 'FontWeight', 'bold');
 
     ExportControllerFig(fig, ['overlay_', suiteTitle]);
 end

@@ -59,6 +59,10 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
     xHatLog = zeros(nxPlant, N);
     dHatLog = zeros(2, N);
     zRefLog = zeros(nz, N);
+    uPlanLog = nan(nu, Npred, N-1);
+    zPlanLog = nan(nz, Npred, N-1);
+
+
     x(:, 1) = x0(:);
 
     % Initialize estimator
@@ -92,9 +96,17 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
         if k < N
              rk = SliceHorizon(cfg.r, k, Npred, nz);
 
-            [ukDev, UkPlan, Ek] = SolveMPC( ...
-                mpc, mpcType, xHat, rk, uPrevDev, previousPlan, dHat, k, Npred, nz, cfg);
+            [ukDev, UkPlan, Ek, ZkPlan] = SolveMPC( ...
+                                     mpc, mpcType, xHat, rk, uPrevDev, previousPlan, dHat, k, Npred, nz, cfg);
 
+            if ~strcmpi(mpcType, 'pid')
+                if any(strcmpi(mpcType, {'nmpc', 'nonlineareconomic'}))
+                    uPlanLog(:, :, k) = reshape(UkPlan, nu, Npred);
+                else
+                    uPlanLog(:, :, k) = cfg.us + reshape(UkPlan, nu, Npred);
+                end
+                zPlanLog(:, :, k) = ZkPlan;
+            end
 
             ukPhys  = cfg.us + ukDev;
             u(:, k) = ukPhys;
@@ -132,4 +144,7 @@ function simOut = SimulateClosedLoop(t, x0, p, plantType, kfType, distType, mpc,
     simOut.kfType = kfType;
     simOut.distType = distType;
     simOut.mpcType = mpcType;
+    simOut.uPlan = uPlanLog;
+    simOut.zPlan = zPlanLog;
+
 end
