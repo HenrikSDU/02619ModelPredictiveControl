@@ -1,6 +1,6 @@
 function mpc = DesignInputConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu,us,uMin,uMax,duMin,duMax,G)
-% Design an MPC with absolute pump bounds and optional move bounds.
-% duMin and duMax are changes in flow per sample, not flow rates per second.
+    % Design an MPC with absolute pump bounds and optional move bounds.
+    % duMin and duMax are changes in flow per sample, not flow rates per second.
 
     if nargin < 11
         duMin = [];

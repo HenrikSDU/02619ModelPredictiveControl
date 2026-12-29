@@ -1,5 +1,4 @@
-function [u,Uk,Yk,Vk,info] = ComputeSoftEconomicMPC( ...
-    mpc,x,r,c,uPrevious,d)
+function [u,Uk,Yk,Vk,info] = ComputeSoftEconomicMPC(mpc,x,r,c,uPrevious,d)
 
     if nargin < 6
         d = [];

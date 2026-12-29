@@ -1,7 +1,7 @@
 function [u,Uk,Yk,Vk,info] = ComputeNonlinearEconomicMPC( ...
     mpc,xCurrent,dCurrent,R,c,uPrevious,Uinit)
-% Solve the nonlinear economic MPC problem and return the first command.
-% R and c are 2-by-N: minimum levels and pumping cost over the horizon.
+    % Solve the nonlinear economic MPC problem and return the first command.
+    % R and c are 2-by-N: minimum levels and pumping cost over the horizon.
 
     N    = mpc.N;
     opti = mpc.opti;

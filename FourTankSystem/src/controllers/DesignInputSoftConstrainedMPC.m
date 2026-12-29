@@ -1,6 +1,6 @@
 function mpc = DesignInputSoftConstrainedMPC(A,B,Cz,N,Wz,Wu,Wdu, ...
     us,uMin,uMax,zs,zMin,zMax,softWeight,duMin,duMax,G)
-% Design an MPC with hard input bounds and soft output bounds.
+    % Design an MPC with hard input bounds and soft output bounds.
 
     if nargin < 15
         duMin = [];

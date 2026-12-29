@@ -1,14 +1,4 @@
 function mpc = DesignNonlinearEconomicMPC(model,F,N,rho,uMin,uMax,duMin,duMax)
-% Design a soft economic MPC with the nonlinear four-tank model.
-% All variables are physical values, not deviations from the operating point.
-%
-%   min  sum rho'*v_k + sum c_k'*u_k
-%   s.t. x_{k+1} = F(x_k,u_k,d),  y_k = h(x_k)
-%        uMin <= u_k <= uMax,  duMin <= u_k - u_{k-1} <= duMax
-%        y_k >= r_k - v_k,  v_k >= 0
-%
-% model and F come from BuildFourTankCasadi and BuildFourTankDiscreteCasadi.
-% duMin and duMax are changes in flow per sample.
 
     import casadi.*
 

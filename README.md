@@ -1,3 +1,4 @@
 # Four Tank System
-To setup the project, open the .prj file with Matlab.
-For new files __make sure that you add them to the project by right-clicking them in the project tab__ - otherwise they might not get comitted properly. __IMPORTANT__
+The code used contains the main simulation script and its required functions and model-data files. To run the simulations, open MPCFourTankSystem.prj in MATLAB, then open mainControllerComp.m in FourTankSystem/scripts.
+
+CasADi must be installed and added to the MATLAB path. The implementation also requires the Optimization Toolbox and the Control System Toolbox. The controller and estimator combinations can be selected by uncommenting the corresponding entries in the controllers list. Running the script executes the defined scenarios, displays the figures and prints the performance indicators.

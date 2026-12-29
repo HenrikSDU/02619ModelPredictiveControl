@@ -1,6 +1,4 @@
 function [tNext, xNext] = rk4FixedStep(odeFun, t0, tf, x0, N_steps, u, theta)
-    % Fixed-step 4th-order explicit Runge-Kutta integrator (s = 4 stages)
-    % Implements equations (22a)-(22d) with fixed h for smooth PEM gradients
     
     h = (tf - t0) / N_steps;
     t = t0;

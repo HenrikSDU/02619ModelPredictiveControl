@@ -1,18 +1,5 @@
 function [d, F3, F4] = GenerateDisturbances(t, Ts, disturbanceType, seed)
 
-    % Generate reproducible disturbances for the four-tank system.
-    %
-    % Inputs:
-    %   t               - Sampling-time vector [s]
-    %   Ts              - Sampling time [s]
-    %   disturbanceType - 'fixed', 'piecewise', 'langevin' or 'langevinstatedependent'
-    %   seed            - Random-number seed
-    %
-    % Outputs:
-    %   d  - 2-by-N disturbance matrix
-    %   F3 - Disturbance entering tank 3
-    %   F4 - Disturbance entering tank 4
-
     N = length(t);
 
     % Mean disturbance flows [cm^3/s]

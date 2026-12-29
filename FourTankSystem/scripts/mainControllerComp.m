@@ -86,7 +86,7 @@ plainP   = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [inf; inf], 'Td', [0; 0],   
 plainPI  = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [0; 0],   'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PI');
 plainPID = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [td; td], 'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PID');
 
-%% 4. Estimator parameter structs
+%% Estimator parameter structs
 sigmaMeasurement = 0.1;  % [cm]
 R = sigmaMeasurement^2 * eye(nz);
 
@@ -176,13 +176,13 @@ scenarios = {
     struct('name', 'Stepped reference tracking (linear plant)', ...
            'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step', ...
+    struct('name', 'Constant setpoint with disturbance step (linear plant)', ...
            'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
-    struct('name', 'Stepped reference tracking (nominal disturbances)', ...
+    struct('name', 'Stepped reference tracking (nonlinear plant)', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step', ...
+    struct('name', 'Constant setpoint with disturbance step (nonlinear plant)', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
     % Example with stochastic/piecewise disturbances:
@@ -192,6 +192,7 @@ scenarios = {
 };
 
 %% Controllers for which movies will be rendered
+
 movieLabels = {
     %'Soft-constr. LMPC (6-st, AugKF)'
     %'NMPC (CD-EKF)'
@@ -201,6 +202,7 @@ movieLabels = {
 movieDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'figs', 'Problem11');
 pastMinutes = 1.5;
 frameStep = 3;
+
 %% Run all scenarios and plot
 
 for sIdx = 1:numel(scenarios)
@@ -276,6 +278,7 @@ for sIdx = 1:numel(scenarios)
 end
 
 %% Local plotting helpers
+
 function PrintPerformanceMetrics(simResults, labels, suiteTitle)
     fprintf('\n=== Performance criteria: %s ===\n', suiteTitle);
     fprintf('%-34s %12s %12s %12s\n', 'Controller', 'NISE', 'NIAE', 'NISdU');
@@ -304,16 +307,12 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle, plantType)
     nRuns = numel(simResults);
 
     % Bright, high-contrast 6-color palette
-        % Bright, high-contrast 8-color palette
-    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
-               0.90, 0.22, 0.21;   % 2. Bright Red
-               0.00, 0.70, 0.35;   % 3. Bright Emerald
-               0.98, 0.55, 0.00;   % 4. Bright Orange
-               0.62, 0.25, 0.88;   % 5. Bright Purple
-               0.00, 0.72, 0.85;   % 6. Bright Cyan
-               0.88, 0.15, 0.62;   % 7. Bright Magenta 
-               0.48, 0.33, 0.18];  % 8. Warm Brown 
-
+    palette = [0.00, 0.45, 0.90;   % Bright Blue
+               0.90, 0.22, 0.21;   % Bright Red
+               0.00, 0.70, 0.35;   % Bright Emerald
+               0.98, 0.55, 0.00;   % Bright Orange
+               0.62, 0.25, 0.88;   % Bright Purple
+               0.00, 0.72, 0.85];  % Bright Cyan
 
     fig = figure('Color', 'w', 'Position', [80, 60, 1100, 760]);
     tl  = tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -385,16 +384,13 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
     nRuns = numel(simResults);
     edges = -15:0.1:15;
 
-
-    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
-               0.90, 0.22, 0.21;   % 2. Bright Red
-               0.00, 0.70, 0.35;   % 3. Bright Emerald
-               0.98, 0.55, 0.00;   % 4. Bright Orange
-               0.62, 0.25, 0.88;   % 5. Bright Purple
-               0.00, 0.72, 0.85;   % 6. Bright Cyan
-               0.88, 0.15, 0.62;   % 7. Bright Magenta 
-               0.48, 0.33, 0.18];  % 8. Warm Brown 
-
+    % Matching bright 6-color palette
+    palette = [0.00, 0.45, 0.90;   % Bright Blue
+               0.90, 0.22, 0.21;   % Bright Red
+               0.00, 0.70, 0.35;   % Bright Emerald
+               0.98, 0.55, 0.00;   % Bright Orange
+               0.62, 0.25, 0.88;   % Bright Purple
+               0.00, 0.72, 0.85];  % Bright Cyan
 
     figHeight = max(550, 155 * nRuns);
     fig = figure('Color', 'w', 'Position', [100, 50, 1000, figHeight]);

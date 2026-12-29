@@ -1,5 +1,5 @@
 function xdot = ModifiedFourTankSystem(t,x,u,p,d)
-    % Unpack states, MVs, and parameters
+
     F = u; % Flow rates in pumps [cm3/s]
     a = p(1:4,1); % Pipe cross sectional areas [cm2]
     gamma = p(9:10,1); % Valve positions [-]

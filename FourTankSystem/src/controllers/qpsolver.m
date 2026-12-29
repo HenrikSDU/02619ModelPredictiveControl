@@ -1,12 +1,5 @@
 function [x,info] = qpsolver(H,g,l,u,A,bl,bu,xinit)
-    % Solve:
-    %   min 0.5*x'*H*x + g'*x
-    %   subject to l <= x <= u
-    %              bl <= A*x <= bu
-    %
-    % Use [] for absent bounds or constraints.
-    % H must be symmetric positive semidefinite.
-
+    
     n = size(H,1);
 
     g = g(:);
