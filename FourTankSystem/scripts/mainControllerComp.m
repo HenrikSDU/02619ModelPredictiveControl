@@ -120,8 +120,8 @@ controllers = {
 
     % Augmented LMPC (6-state offset-free, AugKF) 
     struct('label', 'Unconstrained LMPC (6-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    %struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    %struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
     
     % Identified Model (6-state Augmented LMPC, AugKF)
     %struct('label', 'Unconstrained LMPC (Identified, AugKF)',   'mpcType', 'unconstrained', 'mpc', mpcUnconId,  'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
@@ -134,10 +134,10 @@ controllers = {
     %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % NMPC (CD-EKF) & PIDs 
-    %struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 };
 
 
@@ -148,7 +148,7 @@ t    = (0:Ts:45*60)';
 Nt   = numel(t);
 tExt = (0:Ts:(45*60 + Npred*Ts))';
 
-% Suite 1: 45-minute stepped setpoint sequence
+% Scenario 1: 45-minute stepped setpoint sequence
 %   Tank 1: 20 cm (0-10 min), 30 cm (10-30 min), 20 cm (30-45 min)
 %   Tank 2: 30 cm (0-15 min), 35 cm (15-25 min), 25 cm (25-40 min), 30 cm (40-45 min)
 zRefSequence = zeros(2, Nt);
@@ -163,7 +163,7 @@ zRefSequence(2, t >= 15*60 & t < 25*60) = 35 + offset_h2;
 zRefSequence(2, t >= 25*60 & t < 40*60) = 25 + offset_h2;
 zRefSequence(2, t >= 40*60)             = 30 + offset_h2;
 
-% Suite 2: Constant setpoint with a step change in disturbances F3 and F4
+% Scenario 2: Constant setpoint with a step change in disturbances F3 and F4
 zRefConstant = repmat(data.yss, 1, Nt);
 dStep        = zeros(2, Nt);
 dStep(1, t >= 10*60) =  10;   % +10 cm^3/s step in F3 at 10 min
@@ -173,30 +173,29 @@ dStep(2, t >= 25*60) =  -5;   %  -5 cm^3/s step in F4 at 25 min
 %% Define test scenarios
 
 scenarios = {
-    struct('name', 'Stepped reference tracking (linear plant)', ...
-           'plantType', 'linear', 'distType', 'piecewise', ...
-           'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step', ...
-           'plantType', 'linear', 'distType', 'piecewise', ...
-           'zRef', zRefConstant, 'dStep', dStep)
+    % struct('name', 'Stepped reference tracking (linear plant)', ...
+    %        'plantType', 'linear', 'distType', 'piecewise', ...
+    %        'zRef', zRefSequence, 'dStep', zeros(2, Nt))
+    % struct('name', 'Constant setpoint with disturbance step', ...
+    %        'plantType', 'linear', 'distType', 'piecewise', ...
+    %        'zRef', zRefConstant, 'dStep', dStep)
     struct('name', 'Stepped reference tracking (nominal disturbances)', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
     struct('name', 'Constant setpoint with disturbance step', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
-    % Example with stochastic/piecewise disturbances:
-    % struct('name', 'Stepped reference tracking (piecewise disturbances)', ...
-    %        'plantType', 'nonlinear', 'distType', 'piecewise', ...
-    %        'zRef', zRefSequence, 'dStep', zeros(2, Nt))
 };
 
 %% Controllers for which movies will be rendered
 movieLabels = {
-    %'Soft-constr. LMPC (6-st, AugKF)'
-    %'NMPC (CD-EKF)'
-    %'Unconstrained LMPC (6-st, AugKF)'
-    %'PI (CD-EKF)'
+    % 'Soft-constr. LMPC (6-st, AugKF)'
+    % 'Input-constr. LMPC (6-st, AugKF)'
+    % 'NMPC (CD-EKF)'
+    % 'Unconstrained LMPC (6-st, AugKF)'
+    % 'P (CD-EKF)'
+    % 'PI (CD-EKF)'
+    % 'PID (CD-EKF)'
 };
 movieDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'figs', 'Problem11');
 pastMinutes = 1.5;
