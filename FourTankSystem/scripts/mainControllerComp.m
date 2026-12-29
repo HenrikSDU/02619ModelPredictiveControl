@@ -176,13 +176,13 @@ scenarios = {
     struct('name', 'Stepped reference tracking (linear plant)', ...
            'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step (linear plant)', ...
+    struct('name', 'Constant setpoint with disturbance step', ...
            'plantType', 'linear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
-    struct('name', 'Stepped reference tracking (nonlinear plant)', ...
+    struct('name', 'Stepped reference tracking (nominal disturbances)', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step (nonlinear plant)', ...
+    struct('name', 'Constant setpoint with disturbance step', ...
            'plantType', 'nonlinear', 'distType', 'piecewise', ...
            'zRef', zRefConstant, 'dStep', dStep)
     % Example with stochastic/piecewise disturbances:
@@ -304,12 +304,16 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle, plantType)
     nRuns = numel(simResults);
 
     % Bright, high-contrast 6-color palette
-    palette = [0.00, 0.45, 0.90;   % Bright Blue
-               0.90, 0.22, 0.21;   % Bright Red
-               0.00, 0.70, 0.35;   % Bright Emerald
-               0.98, 0.55, 0.00;   % Bright Orange
-               0.62, 0.25, 0.88;   % Bright Purple
-               0.00, 0.72, 0.85];  % Bright Cyan
+        % Bright, high-contrast 8-color palette
+    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
+               0.90, 0.22, 0.21;   % 2. Bright Red
+               0.00, 0.70, 0.35;   % 3. Bright Emerald
+               0.98, 0.55, 0.00;   % 4. Bright Orange
+               0.62, 0.25, 0.88;   % 5. Bright Purple
+               0.00, 0.72, 0.85;   % 6. Bright Cyan
+               0.88, 0.15, 0.62;   % 7. Bright Magenta 
+               0.48, 0.33, 0.18];  % 8. Warm Brown 
+
 
     fig = figure('Color', 'w', 'Position', [80, 60, 1100, 760]);
     tl  = tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -381,13 +385,16 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
     nRuns = numel(simResults);
     edges = -15:0.1:15;
 
-    % Matching bright 6-color palette
-    palette = [0.00, 0.45, 0.90;   % Bright Blue
-               0.90, 0.22, 0.21;   % Bright Red
-               0.00, 0.70, 0.35;   % Bright Emerald
-               0.98, 0.55, 0.00;   % Bright Orange
-               0.62, 0.25, 0.88;   % Bright Purple
-               0.00, 0.72, 0.85];  % Bright Cyan
+
+    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
+               0.90, 0.22, 0.21;   % 2. Bright Red
+               0.00, 0.70, 0.35;   % 3. Bright Emerald
+               0.98, 0.55, 0.00;   % 4. Bright Orange
+               0.62, 0.25, 0.88;   % 5. Bright Purple
+               0.00, 0.72, 0.85;   % 6. Bright Cyan
+               0.88, 0.15, 0.62;   % 7. Bright Magenta 
+               0.48, 0.33, 0.18];  % 8. Warm Brown 
+
 
     figHeight = max(550, 155 * nRuns);
     fig = figure('Color', 'w', 'Position', [100, 50, 1000, figHeight]);
