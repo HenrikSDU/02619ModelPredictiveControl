@@ -24,7 +24,7 @@ Using the files in the FourTankSystem/scripts folder, the following results can 
 * Tracking Scenario: <https://youtu.be/cyMhyxG2q94>
 * Disturbance Rejection Scenario: <https://youtu.be/3qbzYr4Sf3A>
 
-### PIDs vs. MPCs}
+### PIDs vs. MPCs
 * Tracking Scenario: <https://youtu.be/ZRSNEQp-e94> 
 * Disturbance Rejection Scenario: <https://youtu.be/_Spz7L2DYZA>
 
