@@ -86,7 +86,7 @@ plainP   = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [inf; inf], 'Td', [0; 0],   
 plainPI  = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [0; 0],   'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PI');
 plainPID = struct('N', Npred, 'Kp', [kp; kp], 'Ti', [ti; ti],   'Td', [td; td], 'Ts', Ts, 'umin', uMin, 'umax', uMax, 'controllerType', 'PID');
 
-%% Estimator parameter structs
+%% 4. Estimator parameter structs
 sigmaMeasurement = 0.1;  % [cm]
 R = sigmaMeasurement^2 * eye(nz);
 
@@ -120,8 +120,8 @@ controllers = {
 
     % Augmented LMPC (6-state offset-free, AugKF) 
     struct('label', 'Unconstrained LMPC (6-st, AugKF)',  'mpcType', 'unconstrained', 'mpc', mpcUnconAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    %struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
-    %struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Input-constr. LMPC (6-st, AugKF)',  'mpcType', 'input',         'mpc', mpcInputAug, 'kfType', 'augkf', 'kf', augKfParams, 'model', data)
+    struct('label', 'Soft-constr. LMPC (6-st, AugKF)',   'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'augkf', 'kf', augKfParams, 'model', data)
     
     % Identified Model (6-state Augmented LMPC, AugKF)
     %struct('label', 'Unconstrained LMPC (Identified, AugKF)',   'mpcType', 'unconstrained', 'mpc', mpcUnconId,  'kfType', 'augkf', 'kf', augKfParams, 'model', idData)
@@ -134,10 +134,10 @@ controllers = {
     %struct('label', 'Soft-constr. LMPC (6-st, CD-EKF)',  'mpcType', 'soft',          'mpc', mpcSoftAug,  'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 
     % NMPC (CD-EKF) & PIDs 
-    %struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
-    %struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'NMPC (CD-EKF)',                     'mpcType', 'nmpc',          'mpc', mpcNMPC,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'P (CD-EKF)',                        'mpcType', 'pid',           'mpc', plainP,      'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PI (CD-EKF)',                       'mpcType', 'pid',           'mpc', plainPI,     'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
+    struct('label', 'PID (CD-EKF)',                     'mpcType', 'pid',           'mpc', plainPID,    'kfType', 'cdekf', 'kf', cdekfParams, 'model', data)
 };
 
 
@@ -148,7 +148,7 @@ t    = (0:Ts:45*60)';
 Nt   = numel(t);
 tExt = (0:Ts:(45*60 + Npred*Ts))';
 
-% Suite 1: 45-minute stepped setpoint sequence
+% Scenario 1: 45-minute stepped setpoint sequence
 %   Tank 1: 20 cm (0-10 min), 30 cm (10-30 min), 20 cm (30-45 min)
 %   Tank 2: 30 cm (0-15 min), 35 cm (15-25 min), 25 cm (25-40 min), 30 cm (40-45 min)
 zRefSequence = zeros(2, Nt);
@@ -163,7 +163,7 @@ zRefSequence(2, t >= 15*60 & t < 25*60) = 35 + offset_h2;
 zRefSequence(2, t >= 25*60 & t < 40*60) = 25 + offset_h2;
 zRefSequence(2, t >= 40*60)             = 30 + offset_h2;
 
-% Suite 2: Constant setpoint with a step change in disturbances F3 and F4
+% Scenario 2: Constant setpoint with a step change in disturbances F3 and F4
 zRefConstant = repmat(data.yss, 1, Nt);
 dStep        = zeros(2, Nt);
 dStep(1, t >= 10*60) =  10;   % +10 cm^3/s step in F3 at 10 min
@@ -173,36 +173,33 @@ dStep(2, t >= 25*60) =  -5;   %  -5 cm^3/s step in F4 at 25 min
 %% Define test scenarios
 
 scenarios = {
-    struct('name', 'Stepped reference tracking (linear plant)', ...
-           'plantType', 'linear', 'distType', 'piecewise', ...
-           'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step (linear plant)', ...
-           'plantType', 'linear', 'distType', 'piecewise', ...
-           'zRef', zRefConstant, 'dStep', dStep)
-    struct('name', 'Stepped reference tracking (nonlinear plant)', ...
-           'plantType', 'nonlinear', 'distType', 'piecewise', ...
-           'zRef', zRefSequence, 'dStep', zeros(2, Nt))
-    struct('name', 'Constant setpoint with disturbance step (nonlinear plant)', ...
-           'plantType', 'nonlinear', 'distType', 'piecewise', ...
-           'zRef', zRefConstant, 'dStep', dStep)
-    % Example with stochastic/piecewise disturbances:
-    % struct('name', 'Stepped reference tracking (piecewise disturbances)', ...
-    %        'plantType', 'nonlinear', 'distType', 'piecewise', ...
+    % struct('name', 'Stepped reference tracking (linear plant)', ...
+    %        'plantType', 'linear', 'distType', 'piecewise', ...
     %        'zRef', zRefSequence, 'dStep', zeros(2, Nt))
+    % struct('name', 'Constant setpoint with disturbance step', ...
+    %        'plantType', 'linear', 'distType', 'piecewise', ...
+    %        'zRef', zRefConstant, 'dStep', dStep)
+    struct('name', 'Stepped reference tracking (nominal disturbances)', ...
+           'plantType', 'nonlinear', 'distType', 'piecewise', ...
+           'zRef', zRefSequence, 'dStep', zeros(2, Nt))
+    struct('name', 'Constant setpoint with disturbance step', ...
+           'plantType', 'nonlinear', 'distType', 'piecewise', ...
+           'zRef', zRefConstant, 'dStep', dStep)
 };
 
 %% Controllers for which movies will be rendered
-
 movieLabels = {
-    %'Soft-constr. LMPC (6-st, AugKF)'
-    %'NMPC (CD-EKF)'
-    %'Unconstrained LMPC (6-st, AugKF)'
-    %'PI (CD-EKF)'
+    % 'Soft-constr. LMPC (6-st, AugKF)'
+    % 'Input-constr. LMPC (6-st, AugKF)'
+    % 'NMPC (CD-EKF)'
+    % 'Unconstrained LMPC (6-st, AugKF)'
+    % 'P (CD-EKF)'
+    % 'PI (CD-EKF)'
+    % 'PID (CD-EKF)'
 };
 movieDir = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'figs', 'Problem11');
 pastMinutes = 1.5;
 frameStep = 3;
-
 %% Run all scenarios and plot
 
 for sIdx = 1:numel(scenarios)
@@ -278,7 +275,6 @@ for sIdx = 1:numel(scenarios)
 end
 
 %% Local plotting helpers
-
 function PrintPerformanceMetrics(simResults, labels, suiteTitle)
     fprintf('\n=== Performance criteria: %s ===\n', suiteTitle);
     fprintf('%-34s %12s %12s %12s\n', 'Controller', 'NISE', 'NIAE', 'NISdU');
@@ -307,12 +303,16 @@ function PlotSuiteOverlay(simResults, labels, suiteTitle, plantType)
     nRuns = numel(simResults);
 
     % Bright, high-contrast 6-color palette
-    palette = [0.00, 0.45, 0.90;   % Bright Blue
-               0.90, 0.22, 0.21;   % Bright Red
-               0.00, 0.70, 0.35;   % Bright Emerald
-               0.98, 0.55, 0.00;   % Bright Orange
-               0.62, 0.25, 0.88;   % Bright Purple
-               0.00, 0.72, 0.85];  % Bright Cyan
+        % Bright, high-contrast 8-color palette
+    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
+               0.90, 0.22, 0.21;   % 2. Bright Red
+               0.00, 0.70, 0.35;   % 3. Bright Emerald
+               0.98, 0.55, 0.00;   % 4. Bright Orange
+               0.62, 0.25, 0.88;   % 5. Bright Purple
+               0.00, 0.72, 0.85;   % 6. Bright Cyan
+               0.88, 0.15, 0.62;   % 7. Bright Magenta 
+               0.48, 0.33, 0.18];  % 8. Warm Brown 
+
 
     fig = figure('Color', 'w', 'Position', [80, 60, 1100, 760]);
     tl  = tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
@@ -384,13 +384,16 @@ function PlotTrackingHistograms(simResults, labels, suiteTitle)
     nRuns = numel(simResults);
     edges = -15:0.1:15;
 
-    % Matching bright 6-color palette
-    palette = [0.00, 0.45, 0.90;   % Bright Blue
-               0.90, 0.22, 0.21;   % Bright Red
-               0.00, 0.70, 0.35;   % Bright Emerald
-               0.98, 0.55, 0.00;   % Bright Orange
-               0.62, 0.25, 0.88;   % Bright Purple
-               0.00, 0.72, 0.85];  % Bright Cyan
+
+    palette = [0.00, 0.45, 0.90;   % 1. Bright Blue
+               0.90, 0.22, 0.21;   % 2. Bright Red
+               0.00, 0.70, 0.35;   % 3. Bright Emerald
+               0.98, 0.55, 0.00;   % 4. Bright Orange
+               0.62, 0.25, 0.88;   % 5. Bright Purple
+               0.00, 0.72, 0.85;   % 6. Bright Cyan
+               0.88, 0.15, 0.62;   % 7. Bright Magenta 
+               0.48, 0.33, 0.18];  % 8. Warm Brown 
+
 
     figHeight = max(550, 155 * nRuns);
     fig = figure('Color', 'w', 'Position', [100, 50, 1000, figHeight]);
